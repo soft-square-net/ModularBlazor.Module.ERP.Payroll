@@ -112,5 +112,22 @@
   "Overtime hour paid as (times the hourly rate; 0 = not paid)": "ساعة العمل الإضافي تُدفع بمعدل (أضعاف أجر الساعة؛ 0 = لا تُدفع)",
   "Take days of absence off pay": "خصم أيام الغياب من الراتب",
   "A payslip needs the month's attendance totals from HR": "تحتاج القسيمة إلى إجماليات حضور الشهر من الموارد البشرية",
-  "The person who calculated a run cannot approve it": "من حسب المسيرة لا يمكنه اعتمادها"
+  "The person who calculated a run cannot approve it": "من حسب المسيرة لا يمكنه اعتمادها",
+  "Export to Excel": "تصدير إلى Excel",
+  "Download {0}": "تنزيل {0}",
+  "Print": "طباعة",
+  "Back to the payroll runs": "العودة إلى مسيرات الرواتب",
+  "Payslip": "قسيمة الراتب",
+  "Not approved yet: these figures may still change.": "لم تُعتمد بعد: قد تتغير هذه الأرقام.",
+  "Employee": "الموظف",
+  "Days paid": "الأيام المدفوعة",
+  "Unpaid days": "أيام بدون أجر",
+  "Overtime hours": "ساعات إضافية",
+  "{0} of {1}": "{0} من {1}",
+  "Earnings": "الاستحقاقات",
+  "Total": "الإجمالي",
+  "Employer's insurance share (not deducted): {0}": "حصة صاحب العمل في التأمين (غير مخصومة): {0}",
+  "Prepared by": "أعدّها",
+  "Received by": "استلمها",
+  "Print the payslip": "طباعة القسيمة"
 }

@@ -713,6 +713,64 @@
         }
       }
     },
+    "/api/erp-payroll/runs/{company}/{year}/{month}/export": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ExportRegister",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-payroll/runs/{company}/{year}/{month}/payslips/{employee}": {
       "get": {
         "tags": [
@@ -1302,6 +1360,22 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

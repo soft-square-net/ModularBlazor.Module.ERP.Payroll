@@ -112,5 +112,22 @@
   "Overtime hour paid as (times the hourly rate; 0 = not paid)": "Overtime hour paid as (times the hourly rate; 0 = not paid)",
   "Take days of absence off pay": "Take days of absence off pay",
   "A payslip needs the month's attendance totals from HR": "A payslip needs the month's attendance totals from HR",
-  "The person who calculated a run cannot approve it": "The person who calculated a run cannot approve it"
+  "The person who calculated a run cannot approve it": "The person who calculated a run cannot approve it",
+  "Export to Excel": "Export to Excel",
+  "Download {0}": "Download {0}",
+  "Print": "Print",
+  "Back to the payroll runs": "Back to the payroll runs",
+  "Payslip": "Payslip",
+  "Not approved yet: these figures may still change.": "Not approved yet: these figures may still change.",
+  "Employee": "Employee",
+  "Days paid": "Days paid",
+  "Unpaid days": "Unpaid days",
+  "Overtime hours": "Overtime hours",
+  "{0} of {1}": "{0} of {1}",
+  "Earnings": "Earnings",
+  "Total": "Total",
+  "Employer's insurance share (not deducted): {0}": "Employer's insurance share (not deducted): {0}",
+  "Prepared by": "Prepared by",
+  "Received by": "Received by",
+  "Print the payslip": "Print the payslip"
 }

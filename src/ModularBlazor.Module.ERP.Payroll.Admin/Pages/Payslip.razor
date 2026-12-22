@@ -1,0 +1,88 @@
+@page "/erp-payroll/payslip/{Company}/{Year:int}/{Month:int}/{Employee}"
+@inherits PayrollPageBase
+@using System.Globalization
+
+@* A payslip to print: the page is laid out for paper (only .pr-print is printed), in the language the user chose. *@
+
+<div class="mud-container pr-page">
+  <div class="pr-noprint pr-row-actions">
+    <button type="button" id="pr-slip-print" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" onclick="window.print()">@L["Print"]</button>
+    <a class="mud-button-root mud-button-text mud-button-surface mud-button-medium" href="erp-payroll/runs">@L["Back to the payroll runs"]</a>
+  </div>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
+  }
+
+  @if (_slip is { } p)
+  {
+    <article class="pr-print" id="pr-payslip">
+      <header class="pr-print-head">
+        <h1 class="mud-typography mud-typography-h5">@L["Payslip"]</h1>
+        <p class="pr-print-period"><bdi dir="ltr">@p.Year-@p.Month.ToString("00")</bdi> - <bdi dir="ltr">@p.CompanyCode</bdi></p>
+      </header>
+
+      @if (p.RunStatus is not ("approved" or "posted"))
+      {
+        <p class="pr-print-draft" id="pr-payslip-draft">@L["Not approved yet: these figures may still change."]</p>
+      }
+      @if (p.Warning is { } warning)
+      {
+        <p class="pr-print-draft" id="pr-payslip-warning">@warning</p>
+      }
+
+      <dl class="pr-print-facts">
+        <div><dt>@L["Employee"]</dt><dd id="pr-payslip-employee"><bdi dir="ltr">@p.EmployeeNumber</bdi> - @Name(p.EmployeeNameEn, p.EmployeeNameAr)</dd></div>
+        <div><dt>@L["Structure"]</dt><dd>@p.StructureCode</dd></div>
+        <div><dt>@L["Days paid"]</dt><dd id="pr-payslip-days">@L["{0} of {1}", p.PayableDays.ToString("0.##", CultureInfo.InvariantCulture), p.DaysEmployed]</dd></div>
+        <div><dt>@L["Unpaid days"]</dt><dd>@p.UnpaidDays.ToString("0.##", CultureInfo.InvariantCulture)</dd></div>
+        <div><dt>@L["Overtime hours"]</dt><dd>@p.OvertimeHours.ToString("0.##", CultureInfo.InvariantCulture)</dd></div>
+      </dl>
+
+      <table class="pr-table" id="pr-payslip-lines">
+        <thead><tr><th>@L["Component"]</th><th>@L["Earnings"]</th><th>@L["Deductions"]</th></tr></thead>
+        <tbody>
+          @foreach (var l in p.Lines)
+          {
+            <tr data-code="@l.Code">
+              <td>@Name(l.NameEn, l.NameAr)</td>
+              <td>@if (l.Kind == "earning") { <bdi dir="ltr">@Money(l.Amount)</bdi> }</td>
+              <td>@if (l.Kind == "deduction") { <bdi dir="ltr">@Money(l.Amount)</bdi> }</td>
+            </tr>
+          }
+          <tr data-code="INSURANCE"><td>@L["Social insurance (employee)"]</td><td></td><td><bdi dir="ltr">@Money(p.EmployeeInsurance)</bdi></td></tr>
+          <tr data-code="TAX"><td>@L["Income tax"]</td><td></td><td><bdi dir="ltr">@Money(p.IncomeTax)</bdi></td></tr>
+        </tbody>
+        <tfoot>
+          <tr id="pr-payslip-totals"><th>@L["Total"]</th><th><bdi dir="ltr">@Money(p.Gross)</bdi></th><th><bdi dir="ltr">@Money(p.Deductions + p.EmployeeInsurance + p.IncomeTax)</bdi></th></tr>
+          <tr id="pr-payslip-net"><th>@L["Net pay"] (@p.Currency)</th><th colspan="2"><bdi dir="ltr">@Money(p.NetPay)</bdi></th></tr>
+        </tfoot>
+      </table>
+
+      <p class="pr-muted" id="pr-payslip-employer">@L["Employer's insurance share (not deducted): {0}", Money(p.EmployerInsurance)]</p>
+
+      <div class="pr-print-sign">
+        <span>@L["Prepared by"]</span>
+        <span>@L["Received by"]</span>
+      </div>
+    </article>
+  }
+</div>
+
+@code {
+  [Parameter] public string Company { get; set; } = "";
+  [Parameter] public int Year { get; set; }
+  [Parameter] public int Month { get; set; }
+  [Parameter] public string Employee { get; set; } = "";
+
+  private PayslipDto? _slip;
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  protected override async Task OnParametersSetAsync()
+  {
+    _slip = null;
+    await RunAsync(async () => _slip = await Api.GetPayslipAsync(Company, Year, Month, Employee));
+  }
+}

@@ -11,6 +11,7 @@ public static class RunEndpoints
     {
         group.MapGet("/{company}", ListAsync).RequirePermission(PayrollPermissions.RunRead).WithName("Payroll_ListRuns");
         group.MapGet("/{company}/{year:int}/{month:int}", GetAsync).RequirePermission(PayrollPermissions.RunRead).WithName("Payroll_GetRun");
+        group.MapGet("/{company}/{year:int}/{month:int}/export", ExportAsync).RequirePermission(PayrollPermissions.RunRead).WithName("Payroll_ExportRegister");
         group.MapGet("/{company}/{year:int}/{month:int}/payslips/{employee}", PayslipAsync).RequirePermission(PayrollPermissions.RunRead).WithName("Payroll_GetPayslip");
         group.MapPost("/{company}/{year:int}/{month:int}", OpenAsync).RequirePermission(PayrollPermissions.RunCalculate).WithName("Payroll_OpenRun");
         group.MapPost("/{company}/{year:int}/{month:int}/calculate", CalculateAsync).RequirePermission(PayrollPermissions.RunCalculate).WithName("Payroll_CalculateRun");
@@ -23,6 +24,9 @@ public static class RunEndpoints
 
     private static async Task<Results<Ok<RunDto>, ProblemHttpResult>> GetAsync(string company, int year, int month, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetRunQuery(company, year, month), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportAsync(string company, int year, int month, ISender sender, CancellationToken ct, bool arabic = false) =>
+        (await sender.Send(new ExportRegisterQuery(company, year, month, arabic), ct)).ToOkResult();
 
     private static async Task<Results<Ok<PayslipDto>, ProblemHttpResult>> PayslipAsync(string company, int year, int month, string employee, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetPayslipQuery(company, year, month, employee), ct)).ToOkResult();

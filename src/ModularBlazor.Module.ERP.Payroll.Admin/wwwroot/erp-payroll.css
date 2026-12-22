@@ -22,3 +22,19 @@
 /* Leave calendar: an approved leave is solid, a submitted one (still to be decided) is muted. */
 .tone-approved { background: var(--mud-palette-success); color: var(--mud-palette-success-text, #fff); }
 .tone-submitted { background: var(--mud-palette-warning); color: var(--mud-palette-warning-text, #000); }
+.pr-export { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-block-start: 8px; }
+/* The payslip: a plain page for paper. */
+.pr-print { max-inline-size: 760px; margin-inline: auto; padding: 24px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); background: var(--mud-palette-surface); }
+.pr-print-head { display: flex; justify-content: space-between; align-items: baseline; border-block-end: 2px solid var(--mud-palette-lines-default); margin-block-end: 12px; }
+.pr-print-draft { color: var(--mud-palette-error); font-weight: 600; }
+.pr-print-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin-block: 8px 16px; margin-inline: 0; }
+.pr-print-facts dt { color: var(--mud-palette-text-secondary); font-size: 0.8em; }
+.pr-print-facts dd { margin: 0; }
+.pr-print-sign { display: flex; justify-content: space-between; margin-block-start: 48px; }
+.pr-print-sign span { min-inline-size: 200px; padding-block-start: 6px; border-block-start: 1px solid var(--mud-palette-text-primary); text-align: center; }
+@media print {
+  body * { visibility: hidden; }
+  .pr-print, .pr-print * { visibility: visible; }
+  .pr-print { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 100%; max-inline-size: none; border: 0; padding: 0; }
+  .pr-noprint { display: none !important; }
+}

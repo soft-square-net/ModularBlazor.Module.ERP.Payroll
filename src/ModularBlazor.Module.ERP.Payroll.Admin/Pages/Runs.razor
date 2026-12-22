@@ -101,6 +101,7 @@
           </tbody>
         </table>
         <p class="mud-typography mud-typography-body2 pr-muted">@L["Choose a payslip to see its lines."]</p>
+        <ExportButton About="@($"{run.CompanyCode}-{run.Year}-{run.Month}-{run.Version}")" Export="@((client, arabic) => client.ExportRegisterAsync(run.CompanyCode, run.Year, run.Month, arabic))" />
       }
       else if (run.Status != "draft")
       {
@@ -115,6 +116,7 @@
   {
     <section class="mud-paper mud-elevation-2 pr-card" id="pr-slip-card">
       <h2 class="mud-typography mud-typography-h6">@slip.EmployeeNumber - @Name(slip.EmployeeNameEn, slip.EmployeeNameAr)</h2>
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" id="pr-slip-print-link" href="@($"erp-payroll/payslip/{slip.CompanyCode}/{slip.Year}/{slip.Month}/{slip.EmployeeNumber}")">@L["Print the payslip"]</a>
       @if (slip.Warning is { } warning)
       {
         <p class="mud-typography mud-typography-body2 pr-error" id="pr-slip-warning" role="alert">@warning</p>

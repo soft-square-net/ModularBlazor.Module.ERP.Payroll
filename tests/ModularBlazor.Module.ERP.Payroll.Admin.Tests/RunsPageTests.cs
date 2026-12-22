@@ -99,6 +99,19 @@ public sealed class RunsPageTests : PayrollTestContext
     }
 
     [Fact]
+    public void TheRegisterCanBeExportedAndDownloaded()
+    {
+        var page = Open();
+
+        page.Find(".pr-export-button").Click();
+
+        page.WaitForAssertion(() => page.Find("a.pr-download"));
+        Api.Calls.ShouldContain(("GET", "/api/erp-payroll/runs/HQ/2027/6/export"));
+        page.Find("a.pr-download").GetAttribute("download").ShouldBe("payroll-HQ-2027-06.xlsx");
+        page.Find("a.pr-download").GetAttribute("href")!.ShouldEndWith("base64,UEsDBA==");
+    }
+
+    [Fact]
     public void ShowsTheStatusInArabic()
     {
         InCulture("ar", () =>

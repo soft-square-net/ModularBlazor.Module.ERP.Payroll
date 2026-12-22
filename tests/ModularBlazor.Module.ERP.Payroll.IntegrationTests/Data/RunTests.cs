@@ -68,6 +68,7 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         public Task<Result> DeleteAsync(int year, int month) => SaveAsync(new DeleteRunHandler(Repo<PayrollRun>()).Handle(new DeleteRunCommand("hq", year, month), Ct));
         public ValueTask<Result<RunDto>> GetAsync(int year, int month) => new GetRunHandler(Repo<PayrollRun>()).Handle(new GetRunQuery("hq", year, month), Ct);
         public ValueTask<Result<IReadOnlyList<RunDto>>> ListAsync() => new ListRunsHandler(Repo<PayrollRun>(), Companies).Handle(new ListRunsQuery("hq"), Ct);
+        public ValueTask<Result<ExportDto>> ExportAsync(int year, int month, bool arabic = false) => new ExportRegisterHandler(Repo<PayrollRun>()).Handle(new ExportRegisterQuery("hq", year, month, arabic), Ct);
         public ValueTask<Result<PayslipDto>> PayslipAsync(int year, int month, string employee) => new GetPayslipHandler(Repo<PayrollRun>()).Handle(new GetPayslipQuery("hq", year, month, employee), Ct);
         public ValueTask<Result<PayrollSettingsDto>> SettingsAsync() => new GetPayrollSettingsHandler(Repo<PayrollSettings>(), Companies).Handle(new GetPayrollSettingsQuery("hq"), Ct);
         public Task<Result<PayrollSettingsDto>> SaveSettingsAsync(int? version, int days = 30, decimal overtime = 1.35m, bool requireAttendance = true) =>
@@ -159,6 +160,47 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         run.Payslips[1].Warning.ShouldBe("No pay is set on 2027-06-30.");
         (run.HasWarnings, run.PayslipCount, run.CalculatedBy, run.Version).ShouldBe((true, 2, "ann", 1));
         (await Should.ThrowAsync<DomainException>(async () => await new Fixture(context, "bob").ApproveAsync(2027, 6, 1))).Message.ShouldContain("warnings");
+    }
+
+    private static Dictionary<string, string> Unzip(byte[] file)
+    {
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(file));
+        return zip.Entries.ToDictionary(e => e.FullName, e =>
+        {
+            using var reader = new StreamReader(e.Open());
+            return reader.ReadToEnd();
+        });
+    }
+
+    [Fact]
+    public async Task TheRegisterIsAWorkbookWithRegisterInsuranceAndTaxSheets()
+    {
+        await SeedAsync("u3b");
+        await using var context = database.For("u3b");
+        var f = new Fixture(context);
+        await HearAsync(context, June("E-001", 0, 1));
+        await f.OpenAsync(2027, 6);
+
+        (await f.ExportAsync(2027, 6)).Status.ShouldBe(ResultStatus.Conflict); // nothing calculated yet
+        await f.CalculateAsync(2027, 6, 0);
+        var file = (await f.ExportAsync(2027, 6)).Value;
+        var arabic = (await f.ExportAsync(2027, 6, arabic: true)).Value;
+
+        file.FileName.ShouldBe("payroll-HQ-2027-06.xlsx");
+        var parts = Unzip(file.Content);
+        parts["xl/workbook.xml"].ShouldContain("name=\"Register\"");
+        parts["xl/workbook.xml"].ShouldContain("name=\"Insurance\"");
+        parts["xl/workbook.xml"].ShouldContain("name=\"Income tax\"");
+        var register = parts["xl/worksheets/sheet1.xml"];
+        register.ShouldContain("Calculated, not approved");
+        register.ShouldContain("Basic (BASIC)");
+        register.ShouldContain("<v>7200"); // E-001's gross, a number
+        register.ShouldContain("No pay is set"); // E-004's warning
+        parts["xl/worksheets/sheet2.xml"].ShouldContain("<v>660"); // employee insurance
+        parts["xl/worksheets/sheet3.xml"].ShouldContain("<v>168.5");
+        Unzip(arabic.Content)["xl/worksheets/sheet1.xml"].ShouldContain("كشف الرواتب");
+        Unzip(arabic.Content)["xl/workbook.xml"].ShouldContain("الكشف");
+        (await f.ExportAsync(2027, 9)).Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
