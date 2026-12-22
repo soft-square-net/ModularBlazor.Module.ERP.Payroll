@@ -3,8 +3,8 @@
 Payroll for the ModularBlazor ERP: salary components and structures, and each employee's dated pay. It is apart from HR (`ModularBlazor.Module.ERP.HR`) on purpose:
 HR never holds pay, and people who manage leave and attendance cannot reach it. See `erp-architecture-plan.md` (phase 5, slices P1 to P5).
 
-**Status (P1):** copies of employees and contracts, salary components, salary structures and each employee's pay are done. The Egypt insurance and income tax rules (P2),
-the payroll run (P3), payslips (P4) and posting to Finance (P5) follow.
+**Status (P2):** copies of employees and contracts, salary components, salary structures, each employee's pay (P1) and the social insurance and income tax tables (P2) are done.
+The payroll run (P3), payslips (P4) and posting to Finance (P5) follow.
 
 ## Layout
 
@@ -47,25 +47,44 @@ A row is checked by working the pay out: every fixed component needs an amount (
 calculated component. Pay cannot start before the hire date or after the last day worked. A row is changed with its version; **a row that has started is never deleted**
 (past months were worked out from it): add a row with a later date.
 
-The **breakdown** of a month is each line in order, then gross, taxable, insurable, deductions and net **before** insurance and income tax (those come with P2).
-Amounts are rounded to two decimals, half away from zero.
+The **breakdown** of a month is each line in order, then gross, taxable, insurable, deductions and net before the statutory deductions, then (when the tables below are filled in)
+the employee's insurance, the employer's insurance, income tax and the **net pay**. Amounts are rounded to two decimals, half away from zero.
+A row also says whether the employee is **insured**; an employee outside the scheme pays and costs no insurance.
+
+## Insurance and income tax (P2)
+
+The law's figures change, so none are built in. Each company has two tables of **rows with a start date**; the row in force on a day is the latest one that started on or before it.
+A row can be changed (with its version); **a row that has started is never deleted** (months were worked out from it): add a row with a later date. A row that has not started can be deleted.
+**The accountant enters and checks the figures**; the tests use made-up round numbers.
+
+- **Social insurance:** the lowest and highest insurable wage, the employee's share and the employer's share (percentages, two decimals). The insurable wage (the sum of the earnings
+  flagged *insurable*) is raised to the lowest and cut to the highest wage, and nothing is taken for an employee who is not insured or has no insurable pay.
+- **Income tax:** the annual personal exemption and 1 to 12 annual brackets, each with an upper limit (rising) and a rate; the last bracket has no limit. A rate applies only to the part of the income
+  inside its bracket.
+
+**How a month is worked out** (the assumptions to confirm): employee insurance = insurable wage x employee share; annual taxable income = (taxable pay - employee insurance) x 12 - personal
+exemption (never below zero); annual tax = the brackets applied slice by slice; monthly tax = annual tax / 12; net pay = net before statutory deductions - employee insurance - income tax.
+The employer's share is a cost, not a deduction. Without a rule in force on the day, the insurance and tax fields are empty (not zero) and so is the net pay, and the screen says so.
+
+Not covered yet: separate basic and variable insurable wages, tax relief for the employee's other costs, cumulative-year tax corrections, the martyrs' fund stamp and other small levies.
 
 ## API
 
 `/api/erp-payroll/setup/{company}/components` and `/structures` (`GET`, `POST`, `PUT .../{code}` with the version); `/api/erp-payroll/pay/{company}/employees?search=`,
 `/pay/{company}/{employee}` (history, newest first), `/pay/{company}/{employee}/breakdown?on=`, `PUT` and `DELETE /pay/{company}/{employee}/{effectiveFrom}`.
+`/api/erp-payroll/rules/{company}/insurance` and `/tax` (`GET` newest first, `PUT .../{effectiveFrom}` with the version or none for a new row, `DELETE .../{effectiveFrom}` for a row that has not started).
 A stale version, a duplicate or a change that would break a structure is a 409; a number or formula that does not work is a 400 with the reason.
 
-**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`. The writes are blocked while acting as another user.
+**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`. The writes are blocked while acting as another user.
 
 ## Screens
 
 `/erp-payroll` (menu Payroll, Employee pay): a MudTail data table of employees; for the one chosen, the pay history, a month's breakdown and a form for a row.
-`/erp-payroll/setup` (Salary setup): components and structures. Both use plain tables and inputs for the lists with row actions, since MudTail has no such list component.
+`/erp-payroll/setup` (Salary setup): components and structures. `/erp-payroll/rules` (Insurance and tax): the two tables, rows with a date. Both use plain tables and inputs for the lists with row actions, since MudTail has no such list component.
 
 ## Not yet
 
-Insurance and income tax (P2), the payroll run, payslips and posting (P3 to P5); employee-to-department and cost-centre splits; an `.xlsx` import for pay.
+The payroll run, payslips and posting (P3 to P5); employee-to-department and cost-centre splits; an `.xlsx` import for pay.
 
 ## CI
 

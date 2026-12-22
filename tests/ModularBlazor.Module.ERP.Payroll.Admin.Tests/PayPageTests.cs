@@ -55,6 +55,48 @@ public sealed class PayPageTests : PayrollTestContext
     }
 
     [Fact]
+    public void TheMonthShowsInsuranceTaxAndTheNetPay()
+    {
+        var page = Open();
+
+        page.Find("tr[data-from='2020-01-01'] .pr-pay-show").Click();
+
+        page.WaitForAssertion(() => page.Find("#pr-b-netpay"));
+        page.Find("#pr-b-insurance").TextContent.ShouldContain("550.00");
+        page.Find("#pr-b-employer").TextContent.ShouldContain("937.50");
+        page.Find("#pr-b-tax").TextContent.ShouldContain("55.00");
+        page.Find("#pr-b-netpay").TextContent.ShouldContain("4,995.00");
+        page.FindAll("#pr-b-norules").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WithoutTablesTheMonthSaysSoInsteadOfShowingZeros()
+    {
+        Api.Answers["/api/erp-payroll/pay/HQ/E-001/breakdown"] = Api.Answers["/api/erp-payroll/pay/HQ/E-001/breakdown"]
+            .Replace("\"employeeInsurance\": 550", "\"employeeInsurance\": null").Replace("\"incomeTax\": 55", "\"incomeTax\": null").Replace("\"netPay\": 4995", "\"netPay\": null");
+        var page = Open();
+
+        page.Find("tr[data-from='2020-01-01'] .pr-pay-show").Click();
+
+        page.WaitForAssertion(() => page.Find("#pr-b-norules"));
+        page.FindAll("#pr-b-tax").Count.ShouldBe(0);
+        page.FindAll("#pr-b-netpay").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void TheInsuredFlagIsSentWithTheRow()
+    {
+        var page = Open();
+
+        page.Find("tr[data-from='2020-01-01'] .pr-pay-edit").Click();
+        page.Find("#pr-pay-insured").Change(false);
+        page.Find("#pr-pay-form").Submit();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/erp-payroll/pay/HQ/E-001/2020-01-01")));
+        Api.BodyOf["/api/erp-payroll/pay/HQ/E-001/2020-01-01"].ShouldContain("\"isInsured\":false");
+    }
+
+    [Fact]
     public void ANewRowAsksOnlyForTheFixedComponentsAndSendsTheAmountsTyped()
     {
         var page = Open();

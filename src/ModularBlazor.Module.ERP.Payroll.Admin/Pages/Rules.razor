@@ -1,0 +1,284 @@
+@page "/erp-payroll/rules"
+@inherits PayrollPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The statutory tables of a company, with a start date each: social insurance and income tax. They are entered here, never built in. *@
+
+<PageHeader Title="@L["Insurance and tax"]" />
+
+<div class="mud-container pr-page">
+  <header class="pr-header">
+    <label class="pr-field">@L["Company"]
+      <select id="pr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  <p class="mud-typography mud-typography-body2 pr-muted" id="pr-rules-note">
+    @L["Each row applies from its date until a later row starts. Enter the figures the law sets for each year and have your accountant check them: payroll does not build them in."]
+  </p>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables below: MudTail has no list component with row actions. *@
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-insurance-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Social insurance"]</h2>
+    @if (_insurance.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-insurance">@L["No insurance table yet."]</p>
+    }
+    else
+    {
+      <table class="pr-table" id="pr-insurance">
+        <thead><tr><th>@L["From"]</th><th>@L["Lowest insurable wage"]</th><th>@L["Highest insurable wage"]</th><th>@L["Employee share %"]</th><th>@L["Employer share %"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _insurance)
+          {
+            <tr data-from="@Day(r.EffectiveFrom)">
+              <td><bdi dir="ltr">@Day(r.EffectiveFrom)</bdi></td>
+              <td><bdi dir="ltr">@Money(r.MinWage)</bdi></td><td><bdi dir="ltr">@Money(r.MaxWage)</bdi></td>
+              <td><bdi dir="ltr">@Rate(r.EmployeeRate)</bdi></td><td><bdi dir="ltr">@Rate(r.EmployerRate)</bdi></td>
+              <td class="pr-row-actions-cell">
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-i-edit" @onclick="() => EditInsurance(r)" disabled="@Busy">@L["Edit"]</button>
+                @if (r.EffectiveFrom > Today)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small pr-i-delete" @onclick="() => DeleteInsuranceAsync(r)" disabled="@Busy">@L["Delete"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_insuranceForm is { } f)
+    {
+      <form class="pr-form pr-status" id="pr-i-form" @onsubmit="SaveInsuranceAsync" @onsubmit:preventDefault>
+        <label class="pr-field">@L["From"]<input id="pr-i-from" type="date" class="mud-input-slot" dir="ltr" required disabled="@(f.Version is not null)" @bind="f.EffectiveFrom" /></label>
+        <label class="pr-field">@L["Lowest insurable wage"]<input id="pr-i-min" type="number" min="0" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.MinWage" /></label>
+        <label class="pr-field">@L["Highest insurable wage"]<input id="pr-i-max" type="number" min="0" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.MaxWage" /></label>
+        <label class="pr-field">@L["Employee share %"]<input id="pr-i-employee" type="number" min="0" max="100" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.EmployeeRate" /></label>
+        <label class="pr-field">@L["Employer share %"]<input id="pr-i-employer" type="number" min="0" max="100" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.EmployerRate" /></label>
+        <div class="pr-row-actions">
+          <button type="submit" id="pr-i-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _insuranceForm = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="pr-i-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewInsurance" disabled="@(Busy || _company.Length == 0)">@L["New insurance row"]</button>
+    }
+  </section>
+
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-tax-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Income tax"]</h2>
+    @if (_tax.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-tax">@L["No tax table yet."]</p>
+    }
+    else
+    {
+      <table class="pr-table" id="pr-tax">
+        <thead><tr><th>@L["From"]</th><th>@L["Personal exemption (a year)"]</th><th>@L["Brackets (a year)"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _tax)
+          {
+            <tr data-from="@Day(r.EffectiveFrom)">
+              <td><bdi dir="ltr">@Day(r.EffectiveFrom)</bdi></td>
+              <td><bdi dir="ltr">@Money(r.PersonalExemption)</bdi></td>
+              <td><bdi dir="ltr">@BracketsText(r)</bdi></td>
+              <td class="pr-row-actions-cell">
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-t-edit" @onclick="() => EditTax(r)" disabled="@Busy">@L["Edit"]</button>
+                @if (r.EffectiveFrom > Today)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small pr-t-delete" @onclick="() => DeleteTaxAsync(r)" disabled="@Busy">@L["Delete"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_taxForm is { } g)
+    {
+      <form class="pr-form pr-status" id="pr-t-form" @onsubmit="SaveTaxAsync" @onsubmit:preventDefault>
+        <label class="pr-field">@L["From"]<input id="pr-t-from" type="date" class="mud-input-slot" dir="ltr" required disabled="@(g.Version is not null)" @bind="g.EffectiveFrom" /></label>
+        <label class="pr-field">@L["Personal exemption (a year)"]<input id="pr-t-exemption" type="number" min="0" step="0.01" class="mud-input-slot" dir="ltr" @bind="g.PersonalExemption" /></label>
+        <fieldset class="pr-lines" style="grid-column: 1 / -1">
+          <legend>@L["Brackets (a year)"]</legend>
+          @for (var i = 0; i < g.Brackets.Count; i++)
+          {
+            var bracket = g.Brackets[i];
+            var last = i == g.Brackets.Count - 1;
+            <div class="pr-actions pr-t-bracket">
+              @if (last)
+              {
+                <span class="pr-muted">@L["Everything above"]</span>
+              }
+              else
+              {
+                <label class="pr-field">@L["Up to"]<input type="number" min="0" step="0.01" class="mud-input-slot pr-t-upto" dir="ltr" @bind="bracket.UpTo" /></label>
+              }
+              <label class="pr-field">@L["Rate %"]<input type="number" min="0" max="100" step="0.01" class="mud-input-slot pr-t-rate" dir="ltr" @bind="bracket.Rate" /></label>
+              @if (g.Brackets.Count > 1)
+              {
+                <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small pr-t-remove" @onclick="() => g.Brackets.Remove(bracket)">@L["Remove"]</button>
+              }
+            </div>
+          }
+          <button type="button" id="pr-t-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => AddBracket(g)">@L["Add a bracket"]</button>
+        </fieldset>
+        <div class="pr-row-actions">
+          <button type="submit" id="pr-t-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _taxForm = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="pr-t-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewTax" disabled="@(Busy || _company.Length == 0)">@L["New tax row"]</button>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class InsuranceForm
+  {
+    public DateOnly? EffectiveFrom { get; set; }
+    public int? Version { get; init; }
+    public decimal MinWage { get; set; }
+    public decimal MaxWage { get; set; }
+    public decimal EmployeeRate { get; set; }
+    public decimal EmployerRate { get; set; }
+  }
+
+  private sealed class BracketForm
+  {
+    public decimal? UpTo { get; set; }
+    public decimal Rate { get; set; }
+  }
+
+  private sealed class TaxForm
+  {
+    public DateOnly? EffectiveFrom { get; set; }
+    public int? Version { get; init; }
+    public decimal PersonalExemption { get; set; }
+    public List<BracketForm> Brackets { get; set; } = [];
+  }
+
+  private List<Company> _companies = [];
+  private List<InsuranceRuleDto> _insurance = [];
+  private List<TaxRuleDto> _tax = [];
+  private InsuranceForm? _insuranceForm;
+  private TaxForm? _taxForm;
+  private string _company = "";
+
+  private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+  private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string Rate(decimal rate) => rate.ToString("0.##", CultureInfo.InvariantCulture);
+
+  private string BracketsText(TaxRuleDto rule) => string.Join("; ", rule.Brackets.Select(b =>
+    b.UpTo is { } top ? $"{L["Up to"].Value} {top.ToString("0.##", CultureInfo.InvariantCulture)}: {Rate(b.Rate)}%" : $"{L["Everything above"].Value}: {Rate(b.Rate)}%"));
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    if (_company.Length > 0) await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    _insurance = [.. await Api.ListInsuranceRulesAsync(_company)];
+    _tax = [.. await Api.ListTaxRulesAsync(_company)];
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _insuranceForm = null;
+    _taxForm = null;
+    if (_company.Length > 0) await RunAsync(ReadAsync);
+  }
+
+  private void NewInsurance() => _insuranceForm = new InsuranceForm { EffectiveFrom = Today };
+
+  private void EditInsurance(InsuranceRuleDto r) => _insuranceForm = new InsuranceForm
+  {
+    EffectiveFrom = r.EffectiveFrom, Version = r.Version, MinWage = r.MinWage, MaxWage = r.MaxWage, EmployeeRate = r.EmployeeRate, EmployerRate = r.EmployerRate,
+  };
+
+  private async Task SaveInsuranceAsync()
+  {
+    if (_insuranceForm is not { EffectiveFrom: { } from } f) return;
+    await RunAsync(async () =>
+    {
+      await Api.SaveInsuranceRuleAsync(_company, from, new InsuranceEdit
+      {
+        Version = f.Version,
+        Input = new InsuranceRuleInput { MinWage = f.MinWage, MaxWage = f.MaxWage, EmployeeRate = f.EmployeeRate, EmployerRate = f.EmployerRate },
+      });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _insuranceForm = null;
+      await ReadAsync();
+    });
+  }
+
+  private async Task DeleteInsuranceAsync(InsuranceRuleDto r) => await RunAsync(async () =>
+  {
+    await Api.DeleteInsuranceRuleAsync(_company, r.EffectiveFrom);
+    await MudTail.ToastAsync(L["Saved."], "success");
+    await ReadAsync();
+  });
+
+  private void NewTax() => _taxForm = new TaxForm { EffectiveFrom = Today, Brackets = [new BracketForm()] };
+
+  private void EditTax(TaxRuleDto r) => _taxForm = new TaxForm
+  {
+    EffectiveFrom = r.EffectiveFrom, Version = r.Version, PersonalExemption = r.PersonalExemption,
+    Brackets = [.. r.Brackets.Select(b => new BracketForm { UpTo = b.UpTo, Rate = b.Rate })],
+  };
+
+  // A new bracket goes before the open one, which stays last.
+  private static void AddBracket(TaxForm form) => form.Brackets.Insert(Math.Max(0, form.Brackets.Count - 1), new BracketForm { UpTo = 0 });
+
+  private async Task SaveTaxAsync()
+  {
+    if (_taxForm is not { EffectiveFrom: { } from } f) return;
+    var brackets = f.Brackets.Select((b, i) => new TaxBracketDto { UpTo = i == f.Brackets.Count - 1 ? null : b.UpTo, Rate = b.Rate }).ToList();
+    await RunAsync(async () =>
+    {
+      await Api.SaveTaxRuleAsync(_company, from, new TaxEdit { Version = f.Version, Input = new TaxRuleInput { PersonalExemption = f.PersonalExemption, Brackets = brackets } });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _taxForm = null;
+      await ReadAsync();
+    });
+  }
+
+  private async Task DeleteTaxAsync(TaxRuleDto r) => await RunAsync(async () =>
+  {
+    await Api.DeleteTaxRuleAsync(_company, r.EffectiveFrom);
+    await MudTail.ToastAsync(L["Saved."], "success");
+    await ReadAsync();
+  });
+}

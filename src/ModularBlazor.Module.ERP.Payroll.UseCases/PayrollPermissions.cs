@@ -7,12 +7,16 @@ public static class PayrollPermissions
     public const string SetupWrite = "erp-payroll.setup.write";
     public const string PayRead = "erp-payroll.pay.read";
     public const string PayWrite = "erp-payroll.pay.write";
+    public const string RulesRead = "erp-payroll.rules.read";
+    public const string RulesWrite = "erp-payroll.rules.write";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(SetupRead, "View salary components and salary structures (no one's pay)"),
         new(SetupWrite, "Create and change salary components and salary structures") { BlockedWhileActing = true },
         new(PayRead, "View employees' pay: their structures, amounts and monthly breakdown"),
-        new(PayWrite, "Set and change employees' pay") { BlockedWhileActing = true }
+        new(PayWrite, "Set and change employees' pay") { BlockedWhileActing = true },
+        new(RulesRead, "View the social insurance and income tax tables"),
+        new(RulesWrite, "Change the social insurance and income tax tables") { BlockedWhileActing = true }
     ];
 }

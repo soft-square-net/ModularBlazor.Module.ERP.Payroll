@@ -23,27 +23,31 @@ public sealed class EmployeePay : AggregateRoot<int>, ITenantOwned
     public DateOnly EffectiveFrom { get; private set; }
     public string StructureCode { get; private set; } = "";
     public IReadOnlyList<PayAmount> Amounts => _amounts;
+    /// <summary>Whether social insurance is taken (an employee outside the scheme is not insured). From this row's date on.</summary>
+    public bool IsInsured { get; private set; } = true;
     public int Version { get; private set; }
 
     /// <summary>The amount set for a component of this row, if any.</summary>
     public decimal? AmountOf(string componentCode) => _amounts.FirstOrDefault(a => a.ComponentCode == componentCode)?.Amount;
 
-    public static EmployeePay Create(string companyCode, string employeeNumber, DateOnly effectiveFrom, string structureCode, IReadOnlyList<PayAmount> amounts)
+    public static EmployeePay Create(string companyCode, string employeeNumber, DateOnly effectiveFrom, string structureCode, IReadOnlyList<PayAmount> amounts, bool isInsured = true)
     {
         var pay = new EmployeePay
         {
             CompanyCode = Rules.Code(companyCode, Rules.CompanyCodeMaxLength),
             EmployeeNumber = Rules.Code(employeeNumber, 20),
-            EffectiveFrom = effectiveFrom
+            EffectiveFrom = effectiveFrom,
+            IsInsured = isInsured
         };
         pay.Set(structureCode, amounts);
         return pay;
     }
 
     /// <summary>Changes the structure and amounts of this row. The date stays: a new date is a new row.</summary>
-    public void Update(string structureCode, IReadOnlyList<PayAmount> amounts)
+    public void Update(string structureCode, IReadOnlyList<PayAmount> amounts, bool isInsured = true)
     {
         Set(structureCode, amounts);
+        IsInsured = isInsured;
         Version++;
     }
 

@@ -37,6 +37,14 @@ public static class Rules
     /// <summary>A pay amount: two decimals, halves away from zero.</summary>
     public static decimal Pay(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
+    /// <summary>A percentage from 0 to 100 with at most two decimals.</summary>
+    public static decimal Rate(decimal value, string what) =>
+        value is >= 0 and <= 100 && value == Pay(value) ? value : throw new DomainException($"{what} is a percentage from 0 to 100 with at most two decimals.");
+
+    /// <summary>A money amount in a rule table: not negative, within range, two decimals.</summary>
+    public static decimal RuleAmount(decimal value, string what) =>
+        value is >= 0 and <= MaxAmount && value == Pay(value) ? value : throw new DomainException($"{what} is not negative and has at most two decimals.");
+
     /// <summary>Optional text: trimmed, null when empty, refused when longer than <paramref name="max"/>.</summary>
     public static string? Text(string? text, int max, string what)
     {

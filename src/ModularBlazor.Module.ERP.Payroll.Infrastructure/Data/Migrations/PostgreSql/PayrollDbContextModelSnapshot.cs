@@ -216,6 +216,11 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Postgr
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("IsInsured")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("StructureCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -238,6 +243,96 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Postgr
                         .IsUnique();
 
                     b.ToTable("employee_pay", "erp_payroll");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.InsuranceRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("EmployeeRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal>("EmployerRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal>("MaxWage")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MinWage")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("insurance_rules", "erp_payroll");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("PersonalExemption")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("tax_rules", "erp_payroll");
                 });
 
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryComponent", b =>
@@ -465,6 +560,40 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Postgr
                         });
 
                     b.Navigation("Amounts");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxRule", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxBracket", "Brackets", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<decimal>("Rate")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)");
+
+                            b1.Property<int>("TaxRuleId")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal?>("UpTo")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("TaxRuleId");
+
+                            b1.ToTable("tax_rule_brackets", "erp_payroll");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaxRuleId");
+                        });
+
+                    b.Navigation("Brackets");
                 });
 
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryStructure", b =>

@@ -4,6 +4,7 @@ using ModularBlazor.Module.ERP.Payroll.Core;
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 
 namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Config;
@@ -101,6 +102,7 @@ public sealed class EmployeePayConfiguration : IEntityTypeConfiguration<Employee
         pay.Property(p => p.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
         pay.Property(p => p.EmployeeNumber).HasMaxLength(20);
         pay.Property(p => p.StructureCode).HasMaxLength(SalaryStructure.CodeMaxLength);
+        pay.Property(p => p.IsInsured).HasDefaultValue(true);
         pay.Property(p => p.Version).IsConcurrencyToken();
         pay.HasIndex(p => new { p.TenantId, p.CompanyCode, p.EmployeeNumber, p.EffectiveFrom }).IsUnique();
         pay.OwnsMany(p => p.Amounts, amount =>
@@ -113,5 +115,42 @@ public sealed class EmployeePayConfiguration : IEntityTypeConfiguration<Employee
             amount.Property(a => a.Amount).HasPrecision(18, 2);
         });
         pay.Navigation(p => p.Amounts).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class InsuranceRuleConfiguration : IEntityTypeConfiguration<InsuranceRule>
+{
+    public void Configure(EntityTypeBuilder<InsuranceRule> rule)
+    {
+        rule.ToTable("insurance_rules");
+        rule.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        rule.Property(r => r.MinWage).HasPrecision(18, 2);
+        rule.Property(r => r.MaxWage).HasPrecision(18, 2);
+        rule.Property(r => r.EmployeeRate).HasPrecision(5, 2);
+        rule.Property(r => r.EmployerRate).HasPrecision(5, 2);
+        rule.Property(r => r.Version).IsConcurrencyToken();
+        rule.HasIndex(r => new { r.TenantId, r.CompanyCode, r.EffectiveFrom }).IsUnique();
+    }
+}
+
+public sealed class TaxRuleConfiguration : IEntityTypeConfiguration<TaxRule>
+{
+    public void Configure(EntityTypeBuilder<TaxRule> rule)
+    {
+        rule.ToTable("tax_rules");
+        rule.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        rule.Property(r => r.PersonalExemption).HasPrecision(18, 2);
+        rule.Property(r => r.Version).IsConcurrencyToken();
+        rule.HasIndex(r => new { r.TenantId, r.CompanyCode, r.EffectiveFrom }).IsUnique();
+        rule.OwnsMany(r => r.Brackets, bracket =>
+        {
+            bracket.ToTable("tax_rule_brackets");
+            bracket.WithOwner().HasForeignKey("TaxRuleId");
+            bracket.Property<int>("Id");
+            bracket.HasKey("Id");
+            bracket.Property(b => b.UpTo).HasPrecision(18, 2);
+            bracket.Property(b => b.Rate).HasPrecision(5, 2);
+        });
+        rule.Navigation(r => r.Brackets).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

@@ -80,8 +80,23 @@ public sealed class FakeApi : HttpMessageHandler
               "lines": [ { "code": "BASIC", "nameEn": "Basic salary", "nameAr": "الأجر الأساسي", "kind": "earning", "amount": 5000, "isTaxable": true, "isInsurable": true },
                          { "code": "HOUSING", "nameEn": "Housing", "nameAr": "بدل سكن", "kind": "earning", "amount": 1000, "isTaxable": true, "isInsurable": false },
                          { "code": "LOAN", "nameEn": "Loan", "nameAr": "قرض", "kind": "deduction", "amount": 400, "isTaxable": false, "isInsurable": false } ],
-              "gross": 6000, "taxable": 6000, "insurable": 5000, "deductions": 400, "net": 5600 }
+              "gross": 6000, "taxable": 6000, "insurable": 5000, "deductions": 400, "net": 5600,
+              "isInsured": true, "insuranceWage": 5000, "employeeInsurance": 550, "employerInsurance": 937.5, "incomeTax": 55, "netPay": 4995,
+              "insuranceRuleFrom": "2020-01-01", "taxRuleFrom": "2020-01-01" }
             """,
+        ["/api/erp-payroll/rules/HQ/insurance"] = """
+            [ { "companyCode": "HQ", "effectiveFrom": "2099-01-01", "minWage": 2500, "maxWage": 16000, "employeeRate": 11, "employerRate": 18.75, "version": 0 },
+              { "companyCode": "HQ", "effectiveFrom": "2020-01-01", "minWage": 2300, "maxWage": 14500, "employeeRate": 11, "employerRate": 18.75, "version": 2 } ]
+            """,
+        ["/api/erp-payroll/rules/HQ/insurance/2020-01-01"] = """{ "companyCode": "HQ", "effectiveFrom": "2020-01-01", "minWage": 2300, "maxWage": 14500, "employeeRate": 11, "employerRate": 18.75, "version": 3 }""",
+        ["/api/erp-payroll/rules/HQ/insurance/2027-07-01"] = """{ "companyCode": "HQ", "effectiveFrom": "2027-07-01", "minWage": 1, "maxWage": 2, "employeeRate": 1, "employerRate": 1, "version": 0 }""",
+        ["/api/erp-payroll/rules/HQ/insurance/2099-01-01"] = """{}""",
+        ["/api/erp-payroll/rules/HQ/tax"] = """
+            [ { "companyCode": "HQ", "effectiveFrom": "2020-01-01", "personalExemption": 20000,
+                "brackets": [ { "upTo": 40000, "rate": 0 }, { "upTo": 55000, "rate": 10 }, { "rate": 15 } ], "version": 1 } ]
+            """,
+        ["/api/erp-payroll/rules/HQ/tax/2020-01-01"] = """{ "companyCode": "HQ", "effectiveFrom": "2020-01-01", "personalExemption": 20000, "brackets": [], "version": 2 }""",
+        ["/api/erp-payroll/rules/HQ/tax/2027-07-01"] = """{ "companyCode": "HQ", "effectiveFrom": "2027-07-01", "personalExemption": 0, "brackets": [], "version": 0 }""",
         ["/api/erp-payroll/pay/HQ/E-001/2027-07-01"] = """{ "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2027-07-01", "structureCode": "STAFF", "amounts": [], "version": 0 }""",
         ["/api/erp-payroll/pay/HQ/E-001/2020-01-01"] = """{ "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2020-01-01", "structureCode": "STAFF", "amounts": [], "version": 3 }""",
         ["/api/erp-payroll/pay/HQ/E-001/2099-01-01"] = """{}"""

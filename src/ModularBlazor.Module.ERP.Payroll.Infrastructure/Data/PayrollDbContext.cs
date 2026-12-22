@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 
 namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data;
@@ -28,6 +29,8 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     public DbSet<SalaryComponent> Components => Set<SalaryComponent>();
     public DbSet<SalaryStructure> Structures => Set<SalaryStructure>();
     public DbSet<EmployeePay> Pay => Set<EmployeePay>();
+    public DbSet<InsuranceRule> InsuranceRules => Set<InsuranceRule>();
+    public DbSet<TaxRule> TaxRules => Set<TaxRule>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

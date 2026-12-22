@@ -1,6 +1,7 @@
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Companies;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Setup;
@@ -9,22 +10,27 @@ namespace ModularBlazor.Module.ERP.Payroll.UseCases.Pay;
 
 public sealed record PayAmountDto(string ComponentCode, decimal Amount);
 
-public sealed record EmployeePayDto(string CompanyCode, string EmployeeNumber, DateOnly EffectiveFrom, string StructureCode, IReadOnlyList<PayAmountDto> Amounts, int Version)
+public sealed record EmployeePayDto(string CompanyCode, string EmployeeNumber, DateOnly EffectiveFrom, string StructureCode, IReadOnlyList<PayAmountDto> Amounts, bool IsInsured, int Version)
 {
-    public static EmployeePayDto Of(EmployeePay p) => new(p.CompanyCode, p.EmployeeNumber, p.EffectiveFrom, p.StructureCode, [.. p.Amounts.Select(a => new PayAmountDto(a.ComponentCode, a.Amount))], p.Version);
+    public static EmployeePayDto Of(EmployeePay p) => new(p.CompanyCode, p.EmployeeNumber, p.EffectiveFrom, p.StructureCode, [.. p.Amounts.Select(a => new PayAmountDto(a.ComponentCode, a.Amount))], p.IsInsured, p.Version);
 }
 
-public sealed record PayInput(string? StructureCode, IReadOnlyList<PayAmountDto>? Amounts)
+/// <param name="IsInsured">Whether social insurance is taken from this date on; true when left out.</param>
+public sealed record PayInput(string? StructureCode, IReadOnlyList<PayAmountDto>? Amounts, bool IsInsured = true)
 {
     internal IReadOnlyList<PayAmount> ToAmounts() => [.. (Amounts ?? []).Select(a => new PayAmount(a.ComponentCode, a.Amount))];
 }
 
 public sealed record PayLineDto(string Code, string NameEn, string NameAr, string Kind, decimal Amount, bool IsTaxable, bool IsInsurable);
 
-/// <summary>An employee's pay for a month, before the statutory insurance and income tax.</summary>
+/// <summary>
+/// An employee's pay for a month. <c>Net</c> is before the statutory deductions. The insurance and tax fields are empty when the company has no rule in force on that day
+/// (a rule table is entered by the accountant); <c>NetPay</c> is what is left after them, and is empty unless both are known.
+/// </summary>
 public sealed record PayBreakdownDto(
     string CompanyCode, string EmployeeNumber, string Currency, DateOnly EffectiveFrom, string StructureCode, IReadOnlyList<PayLineDto> Lines,
-    decimal Gross, decimal Taxable, decimal Insurable, decimal Deductions, decimal Net);
+    decimal Gross, decimal Taxable, decimal Insurable, decimal Deductions, decimal Net,
+    bool IsInsured, decimal? InsuranceWage, decimal? EmployeeInsurance, decimal? EmployerInsurance, decimal? IncomeTax, decimal? NetPay, DateOnly? InsuranceRuleFrom, DateOnly? TaxRuleFrom);
 
 internal static class PayChecks
 {
@@ -98,7 +104,7 @@ public sealed class SavePayHandler(
         if (PayChecks.CheckEmployment(employee, command.EffectiveFrom) is { } employment) return Result<EmployeePayDto>.Invalid(employment);
 
         var amounts = command.Input.ToAmounts();
-        var candidate = EmployeePay.Create(company, number, command.EffectiveFrom, command.Input.StructureCode ?? "", amounts); // only checks the numbers
+        var candidate = EmployeePay.Create(company, number, command.EffectiveFrom, command.Input.StructureCode ?? "", amounts, command.Input.IsInsured); // only checks the numbers
         var (_, problem) = await PayChecks.TryCalculateAsync(structures, components, company, candidate.StructureCode, candidate.Amounts, requireActive: true, ct);
         if (problem is not null) return Result<EmployeePayDto>.Invalid(problem);
 
@@ -113,7 +119,7 @@ public sealed class SavePayHandler(
             if (row.Version != command.Version) return Result<EmployeePayDto>.Conflict(command.Version is null
                 ? $"There is already pay from {command.EffectiveFrom:yyyy-MM-dd}: change that row, or use another date."
                 : Stale.Message("The pay"));
-            row.Update(candidate.StructureCode, candidate.Amounts);
+            row.Update(candidate.StructureCode, candidate.Amounts, candidate.IsInsured);
             await pay.UpdateAsync(row, ct);
         }
         return EmployeePayDto.Of(row);
@@ -140,7 +146,7 @@ public sealed record GetPayBreakdownQuery(string Company, string Employee, DateO
 
 public sealed class GetPayBreakdownHandler(
     IReadRepository<EmployeeCopy> employees, IReadRepository<EmployeePay> pay, IReadRepository<SalaryStructure> structures, IReadRepository<SalaryComponent> components,
-    CompanyDirectory companies, TimeProvider clock) : IQueryHandler<GetPayBreakdownQuery, Result<PayBreakdownDto>>
+    IReadRepository<InsuranceRule> insuranceRules, IReadRepository<TaxRule> taxRules, CompanyDirectory companies, TimeProvider clock) : IQueryHandler<GetPayBreakdownQuery, Result<PayBreakdownDto>>
 {
     public async ValueTask<Result<PayBreakdownDto>> Handle(GetPayBreakdownQuery query, CancellationToken ct)
     {
@@ -156,8 +162,19 @@ public sealed class GetPayBreakdownHandler(
 
         var (breakdown, problem) = await PayChecks.TryCalculateAsync(structures, components, company.Value.Code, row.StructureCode, row.Amounts, requireActive: false, ct);
         if (breakdown is null) return Result<PayBreakdownDto>.Invalid(problem!);
+
+        var insuranceRule = (await insuranceRules.ListAsync(new InsuranceRulesOfCompanySpec(company.Value.Code), ct)).FirstOrDefault(r => r.EffectiveFrom <= day);
+        var taxRule = (await taxRules.ListAsync(new TaxRulesOfCompanySpec(company.Value.Code), ct)).FirstOrDefault(r => r.EffectiveFrom <= day);
+        // Without a rule, insurance is unknown (empty), except when none is due anyway; tax needs the insurance to be known.
+        InsuranceAmounts? insurance = insuranceRule is not null
+            ? StatutoryCalculator.Insurance(insuranceRule, breakdown.Insurable, row.IsInsured)
+            : !row.IsInsured || breakdown.Insurable <= 0 ? new InsuranceAmounts(0, 0, 0) : null;
+        decimal? tax = taxRule is not null && insurance is not null ? StatutoryCalculator.MonthlyTax(taxRule, breakdown.Taxable, insurance.Employee) : null;
+        decimal? netPay = insurance is not null && tax is not null ? breakdown.Net - insurance.Employee - tax : null;
+
         return new PayBreakdownDto(company.Value.Code, number, company.Value.BaseCurrency, row.EffectiveFrom, row.StructureCode,
             [.. breakdown.Lines.Select(l => new PayLineDto(l.Code, l.NameEn, l.NameAr, SalaryWords.Name(l.Kind), l.Amount, l.IsTaxable, l.IsInsurable))],
-            breakdown.Gross, breakdown.Taxable, breakdown.Insurable, breakdown.Deductions, breakdown.Net);
+            breakdown.Gross, breakdown.Taxable, breakdown.Insurable, breakdown.Deductions, breakdown.Net,
+            row.IsInsured, insurance?.Wage, insurance?.Employee, insurance?.Employer, tax, netPay, insuranceRule?.EffectiveFrom, taxRule?.EffectiveFrom);
     }
 }

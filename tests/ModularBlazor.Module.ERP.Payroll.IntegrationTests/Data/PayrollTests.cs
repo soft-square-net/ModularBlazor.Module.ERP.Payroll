@@ -5,12 +5,14 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 using ModularBlazor.Module.ERP.Payroll.Infrastructure.Data;
 using ModularBlazor.Module.ERP.Payroll.UseCases;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Companies;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Employees;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Pay;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Rules;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Setup;
 
 namespace ModularBlazor.Module.ERP.Payroll.IntegrationTests.Data;
@@ -63,7 +65,22 @@ public sealed class PayrollTests(PostgreSqlDatabase database) : IClassFixture<Po
         public Task<Result<IReadOnlyList<EmployeePayDto>>> ListPayAsync(string employee) => new ListPayHandler(_employees, _pay).Handle(new ListPayQuery("hq", employee), Ct).AsTask();
         public Task<Result> DeletePayAsync(string employee, string from) => SaveAsync(new DeletePayHandler(_pay, _clock).Handle(new DeletePayCommand("hq", employee, DateOnly.Parse(from)), Ct));
         public Task<Result<PayBreakdownDto>> BreakdownAsync(string employee, string? on = null) =>
-            new GetPayBreakdownHandler(_employees, _pay, _structures, _components, Companies, _clock).Handle(new GetPayBreakdownQuery("hq", employee, on is null ? null : DateOnly.Parse(on)), Ct).AsTask();
+            new GetPayBreakdownHandler(_employees, _pay, _structures, _components, new EfRepository<InsuranceRule>(context), new EfRepository<TaxRule>(context), Companies, _clock).Handle(new GetPayBreakdownQuery("hq", employee, on is null ? null : DateOnly.Parse(on)), Ct).AsTask();
+        public Task<Result<InsuranceRuleDto>> SaveInsuranceAsync(string from, int? version, decimal min, decimal max, decimal employee, decimal employer) =>
+            SaveAsync(new SaveInsuranceRuleHandler(new EfRepository<InsuranceRule>(context), Companies).Handle(
+                new SaveInsuranceRuleCommand("hq", DateOnly.Parse(from), version, new InsuranceRuleInput(min, max, employee, employer)), Ct));
+        public Task<Result<IReadOnlyList<InsuranceRuleDto>>> InsuranceAsync() => new ListInsuranceRulesHandler(new EfRepository<InsuranceRule>(context), Companies).Handle(new ListInsuranceRulesQuery("hq"), Ct).AsTask();
+        public Task<Result> DeleteInsuranceAsync(string from) =>
+            SaveAsync(new DeleteInsuranceRuleHandler(new EfRepository<InsuranceRule>(context), _clock).Handle(new DeleteInsuranceRuleCommand("hq", DateOnly.Parse(from)), Ct));
+        public Task<Result<TaxRuleDto>> SaveTaxAsync(string from, int? version, decimal exemption, params (decimal? UpTo, decimal Rate)[] brackets) =>
+            SaveAsync(new SaveTaxRuleHandler(new EfRepository<TaxRule>(context), Companies).Handle(
+                new SaveTaxRuleCommand("hq", DateOnly.Parse(from), version, new TaxRuleInput(exemption, [.. brackets.Select(b => new TaxBracketDto(b.UpTo, b.Rate))])), Ct));
+        public Task<Result<IReadOnlyList<TaxRuleDto>>> TaxAsync() => new ListTaxRulesHandler(new EfRepository<TaxRule>(context), Companies).Handle(new ListTaxRulesQuery("hq"), Ct).AsTask();
+        public Task<Result> DeleteTaxAsync(string from) =>
+            SaveAsync(new DeleteTaxRuleHandler(new EfRepository<TaxRule>(context), _clock).Handle(new DeleteTaxRuleCommand("hq", DateOnly.Parse(from)), Ct));
+        public Task<Result<EmployeePayDto>> SaveUninsuredPayAsync(string employee, string from, params (string Code, decimal Amount)[] amounts) =>
+            SaveAsync(new SavePayHandler(_employees, _pay, _structures, _components).Handle(
+                new SavePayCommand("hq", employee, DateOnly.Parse(from), null, new PayInput("staff", [.. amounts.Select(a => new PayAmountDto(a.Code, a.Amount))], false)), Ct));
         public ValueTask<IReadOnlyList<PayrollEmployeeDto>> EmployeesAsync(string? search = null) =>
             new ListPayrollEmployeesHandler(_employees).Handle(new ListPayrollEmployeesQuery("hq", search), Ct);
     }
@@ -292,5 +309,115 @@ public sealed class PayrollTests(PostgreSqlDatabase database) : IClassFixture<Po
 
         (await new Fixture(other).ListPayAsync("e-001")).Value.ShouldBeEmpty();
         (await new Fixture(other).ComponentsAsync()).Value.Count.ShouldBe(4);
+    }
+
+    private static (decimal?, decimal)[] Egypt() => [(40000m, 0m), (55000m, 10m), (null, 15m)];
+
+    [Fact]
+    public async Task WithoutRulesTheBreakdownLeavesInsuranceAndTaxEmpty()
+    {
+        await SeedAsync("r1");
+        await using var context = database.For("r1");
+        var f = new Fixture(context);
+        await f.SavePayAsync("e-001", "2027-01-01", null, "staff", ("basic", 5000m), ("loan", 400m));
+
+        var b = (await f.BreakdownAsync("e-001", "2027-02-01")).Value;
+
+        (b.EmployeeInsurance, b.EmployerInsurance, b.IncomeTax, b.NetPay, b.InsuranceRuleFrom, b.TaxRuleFrom).ShouldBe((null, null, null, null, null, null));
+        b.Net.ShouldBe(5700m);
+    }
+
+    [Fact]
+    public async Task TheBreakdownTakesInsuranceAndTaxFromTheRulesInForceThatDay()
+    {
+        await SeedAsync("r2");
+        await using var context = database.For("r2");
+        var f = new Fixture(context);
+        await f.SavePayAsync("e-001", "2027-01-01", null, "staff", ("basic", 5000m), ("loan", 400m));
+        (await f.SaveInsuranceAsync("2027-01-01", null, 2300m, 14500m, 11m, 18.75m)).IsSuccess.ShouldBeTrue();
+        (await f.SaveInsuranceAsync("2027-07-01", null, 2300m, 14500m, 12m, 18.75m)).IsSuccess.ShouldBeTrue();
+        (await f.SaveTaxAsync("2027-01-01", null, 20000m, Egypt())).IsSuccess.ShouldBeTrue();
+
+        var june = (await f.BreakdownAsync("e-001", "2027-06-30")).Value;
+        var july = (await f.BreakdownAsync("e-001", "2027-07-01")).Value;
+
+        // taxable 6100 (basic 5000 + housing 1000 + bonus 100), insurable 5000, loan 400
+        (june.InsuranceWage, june.EmployeeInsurance, june.EmployerInsurance).ShouldBe((5000m, 550m, 937.50m));
+        june.IncomeTax.ShouldBe(55m); // (6100 - 550) * 12 - 20000 = 46600; 6600 * 10% / 12
+        june.NetPay.ShouldBe(5700m - 550m - 55m);
+        (june.InsuranceRuleFrom, june.TaxRuleFrom).ShouldBe((new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 1)));
+        (july.EmployeeInsurance, july.InsuranceRuleFrom).ShouldBe((600m, new DateOnly(2027, 7, 1)));
+        july.IncomeTax.ShouldBe(50m); // (6100 - 600) * 12 - 20000 = 46000; 6000 * 10% / 12
+    }
+
+    [Fact]
+    public async Task AnUninsuredEmployeePaysNoInsuranceEvenWithoutAnInsuranceRule()
+    {
+        await SeedAsync("r3");
+        await using var context = database.For("r3");
+        var f = new Fixture(context);
+        (await f.SaveUninsuredPayAsync("e-001", "2027-01-01", ("basic", 5000m), ("loan", 0m))).Value.IsInsured.ShouldBeFalse();
+        await f.SaveTaxAsync("2027-01-01", null, 20000m, Egypt());
+
+        var b = (await f.BreakdownAsync("e-001", "2027-02-01")).Value;
+
+        (b.IsInsured, b.EmployeeInsurance, b.InsuranceWage, b.InsuranceRuleFrom).ShouldBe((false, 0m, 0m, null));
+        b.IncomeTax.ShouldBe(110m); // 6100 * 12 - 20000 = 53200; (53200 - 40000) * 10% / 12
+    }
+
+    [Fact]
+    public async Task InsuranceRowsAreAddedChangedWithTheVersionAndDeletedOnlyBeforeTheyStart()
+    {
+        await SeedAsync("r4");
+        await using var context = database.For("r4");
+        var f = new Fixture(context);
+
+        var first = await f.SaveInsuranceAsync("2027-01-01", null, 2300m, 14500m, 11m, 18.75m);
+        var duplicate = await f.SaveInsuranceAsync("2027-01-01", null, 2300m, 14500m, 11m, 18.75m);
+        var stale = await f.SaveInsuranceAsync("2027-01-01", 7, 2300m, 14500m, 11m, 18.75m);
+        var missing = await f.SaveInsuranceAsync("2028-01-01", 0, 2300m, 14500m, 11m, 18.75m);
+        var changed = await f.SaveInsuranceAsync("2027-01-01", 0, 2400m, 15000m, 11m, 18.75m);
+        await Should.ThrowAsync<DomainException>(async () => await f.SaveInsuranceAsync("2029-01-01", null, 5000m, 100m, 11m, 18m));
+        await f.SaveInsuranceAsync("2099-01-01", null, 2500m, 16000m, 11m, 18.75m);
+
+        first.IsSuccess.ShouldBeTrue();
+        (duplicate.Status, stale.Status, missing.Status).ShouldBe((ResultStatus.Conflict, ResultStatus.Conflict, ResultStatus.Conflict));
+        (changed.Value.Version, changed.Value.MaxWage).ShouldBe((1, 15000m));
+        (await f.InsuranceAsync()).Value.Select(r => r.EffectiveFrom).ShouldBe([new DateOnly(2099, 1, 1), new DateOnly(2027, 1, 1)]);
+        (await f.DeleteInsuranceAsync("2027-01-01")).Status.ShouldBe(ResultStatus.Conflict); // started (the clock says June 2027)
+        (await f.DeleteInsuranceAsync("2099-01-01")).IsSuccess.ShouldBeTrue();
+        (await f.DeleteInsuranceAsync("2099-01-01")).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task TaxRowsKeepTheirBracketsInOrderAndFollowTheSameRules()
+    {
+        await SeedAsync("r5");
+        await using var context = database.For("r5");
+        var f = new Fixture(context);
+
+        var first = await f.SaveTaxAsync("2027-01-01", null, 20000m, Egypt());
+        (await f.SaveTaxAsync("2027-01-01", null, 20000m, Egypt())).Status.ShouldBe(ResultStatus.Conflict);
+        var changed = await f.SaveTaxAsync("2027-01-01", 0, 25000m, (30000m, 0m), (null, 12.5m));
+        await Should.ThrowAsync<DomainException>(async () => await f.SaveTaxAsync("2028-01-01", null, 0m, (1000m, 0m)));
+        await f.SaveTaxAsync("2099-01-01", null, 0m, (null, 10m));
+
+        first.Value.Brackets.Select(b => (b.UpTo, b.Rate)).ShouldBe([(40000m, 0m), (55000m, 10m), ((decimal?)null, 15m)]);
+        (changed.Value.Version, changed.Value.Brackets.Count, changed.Value.PersonalExemption).ShouldBe((1, 2, 25000m));
+        (await f.TaxAsync()).Value.Select(r => r.EffectiveFrom).ShouldBe([new DateOnly(2099, 1, 1), new DateOnly(2027, 1, 1)]);
+        (await f.DeleteTaxAsync("2027-01-01")).Status.ShouldBe(ResultStatus.Conflict);
+        (await f.DeleteTaxAsync("2099-01-01")).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RulesAreSeparatePerTenant()
+    {
+        await SeedAsync("r6");
+        await SeedAsync("r7");
+        await using (var context = database.For("r6"))
+            await new Fixture(context).SaveInsuranceAsync("2027-01-01", null, 2300m, 14500m, 11m, 18.75m);
+        await using var other = database.For("r7");
+
+        (await new Fixture(other).InsuranceAsync()).Value.ShouldBeEmpty();
     }
 }

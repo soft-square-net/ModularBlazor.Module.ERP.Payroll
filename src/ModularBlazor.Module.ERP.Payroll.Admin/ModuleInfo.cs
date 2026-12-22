@@ -11,3 +11,4 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuGroup("payroll", "Payroll", Icon = "wallet", Order = 57)]
 [assembly: MenuLink("erp-payroll-pay", "Employee pay", "erp-payroll", Parent = "payroll", Order = 0)]
 [assembly: MenuLink("erp-payroll-setup", "Salary setup", "erp-payroll/setup", Parent = "payroll", Order = 1)]
+[assembly: MenuLink("erp-payroll-rules", "Insurance and tax", "erp-payroll/rules", Parent = "payroll", Order = 2)]

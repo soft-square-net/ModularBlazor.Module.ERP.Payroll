@@ -77,6 +77,23 @@
             <tr id="pr-b-insurable"><td colspan="2">@L["Insurable"]</td><td><bdi dir="ltr">@Money(b.Insurable)</bdi></td></tr>
             <tr id="pr-b-deductions"><td colspan="2">@L["Deductions"]</td><td><bdi dir="ltr">@Money(b.Deductions)</bdi></td></tr>
             <tr id="pr-b-net"><th colspan="2">@L["Net before insurance and tax"]</th><th><bdi dir="ltr">@Money(b.Net)</bdi></th></tr>
+            @if (b.EmployeeInsurance is { } insurance)
+            {
+              <tr id="pr-b-insurance"><td colspan="2">@L["Social insurance (employee)"]</td><td><bdi dir="ltr">@Money(insurance)</bdi></td></tr>
+              <tr id="pr-b-employer"><td colspan="2">@L["Social insurance (employer, not deducted)"]</td><td><bdi dir="ltr">@Money(b.EmployerInsurance ?? 0)</bdi></td></tr>
+            }
+            @if (b.IncomeTax is { } tax)
+            {
+              <tr id="pr-b-tax"><td colspan="2">@L["Income tax"]</td><td><bdi dir="ltr">@Money(tax)</bdi></td></tr>
+            }
+            @if (b.NetPay is { } netPay)
+            {
+              <tr id="pr-b-netpay"><th colspan="2">@L["Net pay"]</th><th><bdi dir="ltr">@Money(netPay)</bdi></th></tr>
+            }
+            else
+            {
+              <tr id="pr-b-norules"><td colspan="3" class="pr-muted">@L["No insurance or tax table is in force on that date. Enter it under Insurance and tax."]</td></tr>
+            }
           </tfoot>
         </table>
       }
@@ -93,6 +110,7 @@
               }
             </select>
           </label>
+          <label class="pr-field pr-check"><input id="pr-pay-insured" type="checkbox" @bind="f.IsInsured" />@L["Social insurance is taken"]</label>
           @foreach (var c in FixedOf(f.StructureCode))
           {
             var key = c.Code;
@@ -129,6 +147,7 @@
   {
     public DateOnly? EffectiveFrom { get; set; }
     public int? Version { get; init; }
+    public bool IsInsured { get; set; } = true;
     public string StructureCode { get; set; } = "";
     public Dictionary<string, decimal?> Amounts { get; } = [];
   }
@@ -241,7 +260,7 @@
 
   private void EditPay(EmployeePayDto p)
   {
-    _form = new PayForm { EffectiveFrom = p.EffectiveFrom, Version = p.Version, StructureCode = p.StructureCode };
+    _form = new PayForm { EffectiveFrom = p.EffectiveFrom, Version = p.Version, StructureCode = p.StructureCode, IsInsured = p.IsInsured };
     foreach (var a in p.Amounts) _form.Amounts[a.ComponentCode] = a.Amount;
   }
 
@@ -252,7 +271,7 @@
     var amounts = f.Amounts.Where(a => a.Value is not null && fixedCodes.Contains(a.Key)).Select(a => new PayAmountDto { ComponentCode = a.Key, Amount = a.Value!.Value }).ToList();
     await RunAsync(async () =>
     {
-      await Api.SavePayAsync(_company, e.Number, from, new PayEdit { Version = f.Version, Input = new PayInput { StructureCode = f.StructureCode, Amounts = amounts } });
+      await Api.SavePayAsync(_company, e.Number, from, new PayEdit { Version = f.Version, Input = new PayInput { StructureCode = f.StructureCode, Amounts = amounts, IsInsured = f.IsInsured } });
       await MudTail.ToastAsync(L["Saved."], "success");
       _form = null;
       await ReadPayAsync();

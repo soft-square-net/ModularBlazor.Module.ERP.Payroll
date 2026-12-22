@@ -249,6 +249,230 @@
         }
       }
     },
+    "/api/erp-payroll/rules/{company}/insurance": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListInsuranceRules",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InsuranceRuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/rules/{company}/insurance/{effectiveFrom}": {
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_SaveInsuranceRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceRuleDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_DeleteInsuranceRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/rules/{company}/tax": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListTaxRules",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxRuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/rules/{company}/tax/{effectiveFrom}": {
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_SaveTaxRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRuleDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_DeleteTaxRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/erp-payroll/pay/{company}/employees": {
       "get": {
         "tags": [
@@ -630,6 +854,7 @@
           "effectiveFrom",
           "structureCode",
           "amounts",
+          "isInsured",
           "version"
         ],
         "type": "object",
@@ -653,9 +878,99 @@
               "$ref": "#/components/schemas/PayAmountDto"
             }
           },
+          "isInsured": {
+            "type": "boolean"
+          },
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "InsuranceEdit": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/InsuranceRuleInput"
+          }
+        }
+      },
+      "InsuranceRuleDto": {
+        "required": [
+          "companyCode",
+          "effectiveFrom",
+          "minWage",
+          "maxWage",
+          "employeeRate",
+          "employerRate",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "minWage": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxWage": {
+            "type": "number",
+            "format": "double"
+          },
+          "employeeRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "employerRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "InsuranceRuleInput": {
+        "required": [
+          "minWage",
+          "maxWage",
+          "employeeRate",
+          "employerRate"
+        ],
+        "type": "object",
+        "properties": {
+          "minWage": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxWage": {
+            "type": "number",
+            "format": "double"
+          },
+          "employeeRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "employerRate": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -717,7 +1032,15 @@
           "taxable",
           "insurable",
           "deductions",
-          "net"
+          "net",
+          "isInsured",
+          "insuranceWage",
+          "employeeInsurance",
+          "employerInsurance",
+          "incomeTax",
+          "netPay",
+          "insuranceRuleFrom",
+          "taxRuleFrom"
         ],
         "type": "object",
         "properties": {
@@ -762,6 +1085,58 @@
           "net": {
             "type": "number",
             "format": "double"
+          },
+          "isInsured": {
+            "type": "boolean"
+          },
+          "insuranceWage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "employeeInsurance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "employerInsurance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "incomeTax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "netPay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "insuranceRuleFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "taxRuleFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -805,6 +1180,10 @@
             "items": {
               "$ref": "#/components/schemas/PayAmountDto"
             }
+          },
+          "isInsured": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -990,6 +1369,100 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "TaxBracketDto": {
+        "required": [
+          "upTo",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "upTo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TaxEdit": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/TaxRuleInput"
+          }
+        }
+      },
+      "TaxRuleDto": {
+        "required": [
+          "companyCode",
+          "effectiveFrom",
+          "personalExemption",
+          "brackets",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "personalExemption": {
+            "type": "number",
+            "format": "double"
+          },
+          "brackets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxBracketDto"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TaxRuleInput": {
+        "required": [
+          "personalExemption",
+          "brackets"
+        ],
+        "type": "object",
+        "properties": {
+          "personalExemption": {
+            "type": "number",
+            "format": "double"
+          },
+          "brackets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaxBracketDto"
+            }
           }
         }
       }

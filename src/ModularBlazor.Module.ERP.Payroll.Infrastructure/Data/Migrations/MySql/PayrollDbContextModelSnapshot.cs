@@ -204,6 +204,11 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("IsInsured")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("StructureCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -226,6 +231,92 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         .IsUnique();
 
                     b.ToTable("erp_payroll_employee_pay", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.InsuranceRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("EmployeeRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("EmployerRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("MaxWage")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MinWage")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("erp_payroll_insurance_rules", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("PersonalExemption")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("erp_payroll_tax_rules", (string)null);
                 });
 
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryComponent", b =>
@@ -447,6 +538,38 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         });
 
                     b.Navigation("Amounts");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxRule", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate.TaxBracket", "Brackets", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("Rate")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("decimal(5,2)");
+
+                            b1.Property<int>("TaxRuleId")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal?>("UpTo")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("TaxRuleId");
+
+                            b1.ToTable("tax_rule_brackets", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TaxRuleId");
+                        });
+
+                    b.Navigation("Brackets");
                 });
 
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryStructure", b =>
