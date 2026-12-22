@@ -1,0 +1,217 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Oracle
+{
+    /// <inheritdoc />
+    public partial class Runs : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "erp_payroll_attendance",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    TenantId = table.Column<string>(type: "NVARCHAR2(64)", maxLength: 64, nullable: false),
+                    CompanyCode = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    EmployeeNumber = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    Year = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    Month = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    DaysWorked = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    AbsenceDays = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    LateMinutes = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    OvertimeHours = table.Column<decimal>(type: "DECIMAL(7,2)", precision: 7, scale: 2, nullable: false),
+                    UnpaidLeaveDays = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    Revision = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_erp_payroll_attendance", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "erp_payroll_payroll_runs",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    TenantId = table.Column<string>(type: "NVARCHAR2(64)", maxLength: 64, nullable: false),
+                    CompanyCode = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    Year = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    Month = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    Status = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    Currency = table.Column<string>(type: "NVARCHAR2(3)", maxLength: 3, nullable: false),
+                    DaysInMonth = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    HoursPerDay = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    OvertimeMultiplier = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    DeductAbsence = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    RequireAttendance = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    RequireSecondApprover = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    CalculatedAt = table.Column<DateTimeOffset>(type: "TIMESTAMP(7) WITH TIME ZONE", nullable: true),
+                    CalculatedBy = table.Column<string>(type: "NVARCHAR2(100)", maxLength: 100, nullable: true),
+                    ApprovedAt = table.Column<DateTimeOffset>(type: "TIMESTAMP(7) WITH TIME ZONE", nullable: true),
+                    ApprovedBy = table.Column<string>(type: "NVARCHAR2(100)", maxLength: 100, nullable: true),
+                    Version = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_erp_payroll_payroll_runs", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "erp_payroll_payroll_settings",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    TenantId = table.Column<string>(type: "NVARCHAR2(64)", maxLength: 64, nullable: false),
+                    CompanyCode = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    DaysInMonth = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    HoursPerDay = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    OvertimeMultiplier = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    DeductAbsence = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    RequireAttendance = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    RequireSecondApprover = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    Version = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_erp_payroll_payroll_settings", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "payslips",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    EmployeeNumber = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    EmployeeNameEn = table.Column<string>(type: "NVARCHAR2(200)", maxLength: 200, nullable: false),
+                    EmployeeNameAr = table.Column<string>(type: "NVARCHAR2(200)", maxLength: 200, nullable: false),
+                    StructureCode = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    PayFrom = table.Column<string>(type: "NVARCHAR2(10)", nullable: true),
+                    PayVersion = table.Column<int>(type: "NUMBER(10)", nullable: true),
+                    DaysEmployed = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    PayableDays = table.Column<decimal>(type: "DECIMAL(7,4)", precision: 7, scale: 4, nullable: false),
+                    UnpaidDays = table.Column<decimal>(type: "DECIMAL(5,2)", precision: 5, scale: 2, nullable: false),
+                    OvertimeHours = table.Column<decimal>(type: "DECIMAL(7,2)", precision: 7, scale: 2, nullable: false),
+                    AttendanceRevision = table.Column<int>(type: "NUMBER(10)", nullable: true),
+                    Gross = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    Taxable = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    Insurable = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    Deductions = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    InsuranceWage = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    EmployeeInsurance = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    EmployerInsurance = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    IncomeTax = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    NetPay = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    Warning = table.Column<string>(type: "NVARCHAR2(1000)", maxLength: 1000, nullable: true),
+                    RunId = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_payslips", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_payslips_erp_payroll_payroll_runs_RunId",
+                        column: x => x.RunId,
+                        principalTable: "erp_payroll_payroll_runs",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "payslip_lines",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    Code = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    NameEn = table.Column<string>(type: "NVARCHAR2(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "NVARCHAR2(200)", maxLength: 200, nullable: false),
+                    Kind = table.Column<string>(type: "NVARCHAR2(20)", maxLength: 20, nullable: false),
+                    Amount = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
+                    IsTaxable = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    IsInsurable = table.Column<bool>(type: "BOOLEAN", nullable: false),
+                    PayslipId = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_payslip_lines", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_payslip_lines_payslips_PayslipId",
+                        column: x => x.PayslipId,
+                        principalTable: "payslips",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_attendance_TenantId",
+                table: "erp_payroll_attendance",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_attendance_TenantId_CompanyCode_EmployeeNumber_Year_Month",
+                table: "erp_payroll_attendance",
+                columns: new[] { "TenantId", "CompanyCode", "EmployeeNumber", "Year", "Month" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_payroll_runs_TenantId",
+                table: "erp_payroll_payroll_runs",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_payroll_runs_TenantId_CompanyCode_Year_Month",
+                table: "erp_payroll_payroll_runs",
+                columns: new[] { "TenantId", "CompanyCode", "Year", "Month" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_payroll_settings_TenantId",
+                table: "erp_payroll_payroll_settings",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_erp_payroll_payroll_settings_TenantId_CompanyCode",
+                table: "erp_payroll_payroll_settings",
+                columns: new[] { "TenantId", "CompanyCode" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_payslip_lines_PayslipId",
+                table: "payslip_lines",
+                column: "PayslipId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_payslips_RunId_EmployeeNumber",
+                table: "payslips",
+                columns: new[] { "RunId", "EmployeeNumber" },
+                unique: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "erp_payroll_attendance");
+
+            migrationBuilder.DropTable(
+                name: "erp_payroll_payroll_settings");
+
+            migrationBuilder.DropTable(
+                name: "payslip_lines");
+
+            migrationBuilder.DropTable(
+                name: "payslips");
+
+            migrationBuilder.DropTable(
+                name: "erp_payroll_payroll_runs");
+        }
+    }
+}

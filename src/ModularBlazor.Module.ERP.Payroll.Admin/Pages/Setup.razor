@@ -24,6 +24,24 @@
     <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
   }
 
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-settings-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Payroll settings"]</h2>
+    @if (_settings is { } st)
+    {
+      <form class="pr-form pr-status" id="pr-st-form" @onsubmit="SaveSettingsAsync" @onsubmit:preventDefault>
+        <label class="pr-field">@L["Days a month counts as"]<input id="pr-st-days" type="number" min="28" max="31" class="mud-input-slot" dir="ltr" @bind="st.DaysInMonth" /></label>
+        <label class="pr-field">@L["Working hours a day"]<input id="pr-st-hours" type="number" min="1" max="24" step="0.25" class="mud-input-slot" dir="ltr" @bind="st.HoursPerDay" /></label>
+        <label class="pr-field">@L["Overtime hour paid as (times the hourly rate; 0 = not paid)"]<input id="pr-st-overtime" type="number" min="0" max="5" step="0.01" class="mud-input-slot" dir="ltr" @bind="st.OvertimeMultiplier" /></label>
+        <label class="pr-field pr-check"><input id="pr-st-absence" type="checkbox" @bind="st.DeductAbsence" />@L["Take days of absence off pay"]</label>
+        <label class="pr-field pr-check"><input id="pr-st-require" type="checkbox" @bind="st.RequireAttendance" />@L["A payslip needs the month's attendance totals from HR"]</label>
+        <label class="pr-field pr-check"><input id="pr-st-second" type="checkbox" @bind="st.RequireSecondApprover" />@L["The person who calculated a run cannot approve it"]</label>
+        <div class="pr-row-actions">
+          <button type="submit" id="pr-st-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        </div>
+      </form>
+    }
+  </section>
+
   <section class="mud-paper mud-elevation-2 pr-card" id="pr-components-card">
     <h2 class="mud-typography mud-typography-h6">@L["Salary components"]</h2>
     @* Plain tables below: MudTail has no list component with row actions. *@
@@ -222,6 +240,18 @@
   private List<Company> _companies = [];
   private List<ComponentDto> _components = [];
   private List<StructureDto> _structures = [];
+  private sealed class SettingsForm
+  {
+    public int? Version { get; init; }
+    public int DaysInMonth { get; set; } = 30;
+    public decimal HoursPerDay { get; set; } = 8;
+    public decimal OvertimeMultiplier { get; set; } = 1.35m;
+    public bool DeductAbsence { get; set; } = true;
+    public bool RequireAttendance { get; set; } = true;
+    public bool RequireSecondApprover { get; set; } = true;
+  }
+
+  private SettingsForm? _settings;
   private ComponentForm? _component;
   private StructureForm? _structure;
   private string _company = "";
@@ -254,6 +284,31 @@
   {
     _components = [.. await Api.ListComponentsAsync(_company)];
     _structures = [.. await Api.ListStructuresAsync(_company)];
+    var s = await Api.GetSettingsAsync(_company);
+    _settings = new SettingsForm
+    {
+      Version = s.Version, DaysInMonth = s.DaysInMonth, HoursPerDay = s.HoursPerDay, OvertimeMultiplier = s.OvertimeMultiplier,
+      DeductAbsence = s.DeductAbsence, RequireAttendance = s.RequireAttendance, RequireSecondApprover = s.RequireSecondApprover,
+    };
+  }
+
+  private async Task SaveSettingsAsync()
+  {
+    if (_settings is not { } f) return;
+    await RunAsync(async () =>
+    {
+      await Api.SaveSettingsAsync(_company, new SettingsEdit
+      {
+        Version = f.Version,
+        Input = new PayrollSettingsInput
+        {
+          DaysInMonth = f.DaysInMonth, HoursPerDay = f.HoursPerDay, OvertimeMultiplier = f.OvertimeMultiplier,
+          DeductAbsence = f.DeductAbsence, RequireAttendance = f.RequireAttendance, RequireSecondApprover = f.RequireSecondApprover,
+        },
+      });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      await ReadAsync();
+    });
   }
 
   private async Task ChooseCompanyAsync(ChangeEventArgs e)

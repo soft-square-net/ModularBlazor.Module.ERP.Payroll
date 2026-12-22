@@ -69,6 +69,11 @@ public sealed class PayOfEmployeeSpec : Specification<EmployeePay>
         Query.Where(p => p.CompanyCode == company && p.EmployeeNumber == employee).OrderByDescending(p => p.EffectiveFrom);
 }
 
+public sealed class PayOfCompanySpec : Specification<EmployeePay>
+{
+    public PayOfCompanySpec(string company) => Query.Where(p => p.CompanyCode == company).AsNoTracking();
+}
+
 public sealed class PayOnDateSpec : SingleResultSpecification<EmployeePay>
 {
     public PayOnDateSpec(string company, string employee, DateOnly effectiveFrom) =>

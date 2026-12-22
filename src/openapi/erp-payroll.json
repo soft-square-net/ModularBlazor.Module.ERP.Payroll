@@ -11,6 +11,74 @@
     }
   ],
   "paths": {
+    "/api/erp-payroll/setup/{company}/settings": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_GetSettings",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_SaveSettings",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-payroll/setup/{company}/components": {
       "get": {
         "tags": [
@@ -469,6 +537,356 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/runs/{company}": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListRuns",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/runs/{company}/{year}/{month}": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_GetRun",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_OpenRun",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_DeleteRun",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/runs/{company}/{year}/{month}/payslips/{employee}": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_GetPayslip",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/runs/{company}/{year}/{month}/calculate": {
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_CalculateRun",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/runs/{company}/{year}/{month}/approve": {
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ApproveRun",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1263,6 +1681,488 @@
           }
         }
       },
+      "PayrollSettingsDto": {
+        "required": [
+          "companyCode",
+          "daysInMonth",
+          "hoursPerDay",
+          "overtimeMultiplier",
+          "deductAbsence",
+          "requireAttendance",
+          "requireSecondApprover",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "daysInMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hoursPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtimeMultiplier": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductAbsence": {
+            "type": "boolean"
+          },
+          "requireAttendance": {
+            "type": "boolean"
+          },
+          "requireSecondApprover": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PayrollSettingsInput": {
+        "required": [
+          "daysInMonth",
+          "hoursPerDay",
+          "overtimeMultiplier",
+          "deductAbsence",
+          "requireAttendance",
+          "requireSecondApprover"
+        ],
+        "type": "object",
+        "properties": {
+          "daysInMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hoursPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtimeMultiplier": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductAbsence": {
+            "type": "boolean"
+          },
+          "requireAttendance": {
+            "type": "boolean"
+          },
+          "requireSecondApprover": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PayslipDto": {
+        "required": [
+          "companyCode",
+          "year",
+          "month",
+          "currency",
+          "employeeNumber",
+          "employeeNameEn",
+          "employeeNameAr",
+          "structureCode",
+          "payFrom",
+          "daysEmployed",
+          "payableDays",
+          "unpaidDays",
+          "overtimeHours",
+          "attendanceRevision",
+          "lines",
+          "gross",
+          "taxable",
+          "insurable",
+          "deductions",
+          "insuranceWage",
+          "employeeInsurance",
+          "employerInsurance",
+          "incomeTax",
+          "netPay",
+          "warning",
+          "runStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "employeeNumber": {
+            "type": "string"
+          },
+          "employeeNameEn": {
+            "type": "string"
+          },
+          "employeeNameAr": {
+            "type": "string"
+          },
+          "structureCode": {
+            "type": "string"
+          },
+          "payFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "daysEmployed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payableDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "unpaidDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtimeHours": {
+            "type": "number",
+            "format": "double"
+          },
+          "attendanceRevision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayslipLineDto"
+            }
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "taxable": {
+            "type": "number",
+            "format": "double"
+          },
+          "insurable": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductions": {
+            "type": "number",
+            "format": "double"
+          },
+          "insuranceWage": {
+            "type": "number",
+            "format": "double"
+          },
+          "employeeInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "employerInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "incomeTax": {
+            "type": "number",
+            "format": "double"
+          },
+          "netPay": {
+            "type": "number",
+            "format": "double"
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "runStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "PayslipLineDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "amount",
+          "isTaxable",
+          "isInsurable"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isTaxable": {
+            "type": "boolean"
+          },
+          "isInsurable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PayslipSummaryDto": {
+        "required": [
+          "employeeNumber",
+          "employeeNameEn",
+          "employeeNameAr",
+          "structureCode",
+          "gross",
+          "deductions",
+          "employeeInsurance",
+          "employerInsurance",
+          "incomeTax",
+          "netPay",
+          "unpaidDays",
+          "overtimeHours",
+          "warning"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeNumber": {
+            "type": "string"
+          },
+          "employeeNameEn": {
+            "type": "string"
+          },
+          "employeeNameAr": {
+            "type": "string"
+          },
+          "structureCode": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductions": {
+            "type": "number",
+            "format": "double"
+          },
+          "employeeInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "employerInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "incomeTax": {
+            "type": "number",
+            "format": "double"
+          },
+          "netPay": {
+            "type": "number",
+            "format": "double"
+          },
+          "unpaidDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtimeHours": {
+            "type": "number",
+            "format": "double"
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RunDto": {
+        "required": [
+          "companyCode",
+          "year",
+          "month",
+          "status",
+          "currency",
+          "daysInMonth",
+          "hoursPerDay",
+          "overtimeMultiplier",
+          "deductAbsence",
+          "requireAttendance",
+          "requireSecondApprover",
+          "calculatedAt",
+          "calculatedBy",
+          "approvedAt",
+          "approvedBy",
+          "payslipCount",
+          "hasWarnings",
+          "gross",
+          "deductions",
+          "employeeInsurance",
+          "employerInsurance",
+          "incomeTax",
+          "netPay",
+          "payslips",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "daysInMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hoursPerDay": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtimeMultiplier": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductAbsence": {
+            "type": "boolean"
+          },
+          "requireAttendance": {
+            "type": "boolean"
+          },
+          "requireSecondApprover": {
+            "type": "boolean"
+          },
+          "calculatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "calculatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "payslipCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasWarnings": {
+            "type": "boolean"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductions": {
+            "type": "number",
+            "format": "double"
+          },
+          "employeeInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "employerInsurance": {
+            "type": "number",
+            "format": "double"
+          },
+          "incomeTax": {
+            "type": "number",
+            "format": "double"
+          },
+          "netPay": {
+            "type": "number",
+            "format": "double"
+          },
+          "payslips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayslipSummaryDto"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettingsEdit": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/PayrollSettingsInput"
+          }
+        }
+      },
       "StructureDto": {
         "required": [
           "companyCode",
@@ -1463,6 +2363,18 @@
             "items": {
               "$ref": "#/components/schemas/TaxBracketDto"
             }
+          }
+        }
+      },
+      "VersionBody": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       }

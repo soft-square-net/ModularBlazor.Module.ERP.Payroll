@@ -3,8 +3,8 @@
 Payroll for the ModularBlazor ERP: salary components and structures, and each employee's dated pay. It is apart from HR (`ModularBlazor.Module.ERP.HR`) on purpose:
 HR never holds pay, and people who manage leave and attendance cannot reach it. See `erp-architecture-plan.md` (phase 5, slices P1 to P5).
 
-**Status (P2):** copies of employees and contracts, salary components, salary structures, each employee's pay (P1) and the social insurance and income tax tables (P2) are done.
-The payroll run (P3), payslips (P4) and posting to Finance (P5) follow.
+**Status (P3):** copies of employees, contracts and attendance totals, salary components and structures, each employee's pay (P1), the insurance and tax tables (P2) and the
+monthly payroll run with its payslips (P3) are done. Payslips as printable documents (P4) and posting to Finance (P5) follow.
 
 ## Layout
 
@@ -19,8 +19,9 @@ English and Arabic). Tests: unit, integration (PostgreSQL in a container) and Ad
 | `erp-masterdata.company-changed.v1` | the company copy (code, names, currency) |
 | `erp-hr.employee-changed.v1` | the employee copy: number, names, status, hire date, last day. Never pay or national id |
 | `erp-hr.contract-changed.v1` | the contract copy (period, titles, working days) |
+| `erp-hr.attendance-closed.v1` | the month's closed attendance totals per employee (days worked, absence, late minutes, overtime hours, unpaid leave days, revision) |
 
-A copy only takes a newer version than it has. Payroll publishes no event yet; when it does, they carry totals per cost centre, never a person's pay.
+A copy only takes a newer version (attendance: a newer revision) than it has. Payroll publishes no event yet; when it does, they carry totals per cost centre, never a person's pay.
 
 ## Salary components
 
@@ -68,23 +69,52 @@ The employer's share is a cost, not a deduction. Without a rule in force on the 
 
 Not covered yet: separate basic and variable insurable wages, tax relief for the employee's other costs, cumulative-year tax corrections, the martyrs' fund stamp and other small levies.
 
+## Payroll run (P3)
+
+A run is a company's payroll for one month: **Draft** (opened), **Calculated** (as often as needed), **Approved** (locked). One run per company and month; a month that has not begun cannot be run.
+
+**Who is paid:** every employee employed on some day of the month (hired by its last day and not left before its first), with the pay row in force on the last day employed in the month.
+
+**How a payslip is worked out** (all set by the company's *Payroll settings*; a run keeps the copy it was calculated with):
+
+1. The structure's components are worked out from the pay row (as in P1).
+2. **Days paid.** A month counts as `DaysInMonth` days (30 by custom). An employee employed only part of the calendar month gets that share; **unpaid leave** days and, if the setting says so, days of **absence**
+   are taken off. Every *earning* is cut by (days paid / `DaysInMonth`), rounded to two decimals; *deductions* of the structure are not cut. Late minutes do not change pay.
+3. **Overtime.** Hours x (the month's full gross / `DaysInMonth` / hours a day) x the overtime multiple (1.35 unless changed; 0 = not paid by payroll). It is one more earning line, taxable and not insurable.
+4. **Insurance and tax** from the rows in force on the last day employed, as in P2, on the cut earnings.
+5. **Net pay** = gross - the structure's deductions - employee insurance - income tax.
+
+A payslip keeps its lines, its totals, the days, the attendance revision and the pay row (date and version) it was based on. A problem never stops the run: it becomes the payslip's **warning**
+(no pay set, a component missing, no insurance or tax table in force, attendance totals not received while the settings require them, deductions above the pay). **A run with a warning cannot be approved.**
+
+**Approval:** only a calculated run without warnings and with at least one payslip; by someone other than the one who calculated it (unless the settings switch that off); and only if, since the calculation,
+no attendance revision and no pay row used has changed (otherwise: calculate again). Approving locks the run: it cannot be calculated again or discarded. An unapproved run can be discarded.
+
+**Settings** (per company; defaults until saved): days a month counts as (28 to 31), working hours a day, overtime multiple (0 to 5), whether absence days are taken off pay, whether a payslip needs the month's
+attendance totals from HR, whether a second person must approve.
+
+Known limits: HR does not announce a reopened attendance month, so payroll keeps the last closed totals until HR closes it again; a raise in the middle of a month uses the row in force on the last day employed
+(no split of the month); there are no manual one-off adjustments yet; the Finance posting and printable payslips are P5 and P4.
+
 ## API
 
 `/api/erp-payroll/setup/{company}/components` and `/structures` (`GET`, `POST`, `PUT .../{code}` with the version); `/api/erp-payroll/pay/{company}/employees?search=`,
 `/pay/{company}/{employee}` (history, newest first), `/pay/{company}/{employee}/breakdown?on=`, `PUT` and `DELETE /pay/{company}/{employee}/{effectiveFrom}`.
 `/api/erp-payroll/rules/{company}/insurance` and `/tax` (`GET` newest first, `PUT .../{effectiveFrom}` with the version or none for a new row, `DELETE .../{effectiveFrom}` for a row that has not started).
+`/api/erp-payroll/runs/{company}` (`GET` the runs), `/{year}/{month}` (`GET` a run with its payslips, `POST` to open it, `DELETE` to discard it), `.../calculate` and `.../approve` (`POST` with the run's version),
+`.../payslips/{employee}` (`GET` the lines); `/api/erp-payroll/setup/{company}/settings` (`GET`, `PUT` with the version or none for the first save).
 A stale version, a duplicate or a change that would break a structure is a 409; a number or formula that does not work is a 400 with the reason.
 
-**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`. The writes are blocked while acting as another user.
+**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`, `erp-payroll.run.read`, `erp-payroll.run.calculate`, `erp-payroll.run.approve`. The writes are blocked while acting as another user.
 
 ## Screens
 
 `/erp-payroll` (menu Payroll, Employee pay): a MudTail data table of employees; for the one chosen, the pay history, a month's breakdown and a form for a row.
-`/erp-payroll/setup` (Salary setup): components and structures. `/erp-payroll/rules` (Insurance and tax): the two tables, rows with a date. Both use plain tables and inputs for the lists with row actions, since MudTail has no such list component.
+`/erp-payroll/setup` (Salary setup): components and structures. `/erp-payroll/rules` (Insurance and tax): the two tables, rows with a date. `/erp-payroll/runs` (Payroll runs): open a month, calculate, check the totals and payslips (a MudTail data table, a row opens the lines), approve. The payroll settings are on the Salary setup page. Both use plain tables and inputs for the lists with row actions, since MudTail has no such list component.
 
 ## Not yet
 
-The payroll run, payslips and posting (P3 to P5); employee-to-department and cost-centre splits; an `.xlsx` import for pay.
+Printable payslips and posting to Finance (P4 and P5); employee-to-department and cost-centre splits; an `.xlsx` import for pay.
 
 ## CI
 

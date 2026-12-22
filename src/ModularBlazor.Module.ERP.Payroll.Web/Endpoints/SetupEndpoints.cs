@@ -6,6 +6,7 @@ namespace ModularBlazor.Module.ERP.Payroll.Web.Endpoints;
 /// <summary>Salary components and salary structures of a company.</summary>
 public static class SetupEndpoints
 {
+    public sealed record SettingsEdit(int? Version, PayrollSettingsInput Input);
     public sealed record NewComponent(string Code, ComponentInput Input);
     public sealed record ComponentEdit(int Version, ComponentInput Input, bool IsActive);
     public sealed record NewStructure(string Code, StructureInput Input);
@@ -13,6 +14,8 @@ public static class SetupEndpoints
 
     public static void Map(IEndpointRouteBuilder group)
     {
+        group.MapGet("/{company}/settings", GetSettingsAsync).RequirePermission(PayrollPermissions.SetupRead).WithName("Payroll_GetSettings");
+        group.MapPut("/{company}/settings", SaveSettingsAsync).RequirePermission(PayrollPermissions.SetupWrite).WithName("Payroll_SaveSettings");
         group.MapGet("/{company}/components", ListComponentsAsync).RequirePermission(PayrollPermissions.SetupRead).WithName("Payroll_ListComponents");
         group.MapPost("/{company}/components", CreateComponentAsync).RequirePermission(PayrollPermissions.SetupWrite).WithName("Payroll_CreateComponent");
         group.MapPut("/{company}/components/{code}", UpdateComponentAsync).RequirePermission(PayrollPermissions.SetupWrite).WithName("Payroll_UpdateComponent");
@@ -20,6 +23,12 @@ public static class SetupEndpoints
         group.MapPost("/{company}/structures", CreateStructureAsync).RequirePermission(PayrollPermissions.SetupWrite).WithName("Payroll_CreateStructure");
         group.MapPut("/{company}/structures/{code}", UpdateStructureAsync).RequirePermission(PayrollPermissions.SetupWrite).WithName("Payroll_UpdateStructure");
     }
+
+    private static async Task<Results<Ok<PayrollSettingsDto>, ProblemHttpResult>> GetSettingsAsync(string company, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new GetPayrollSettingsQuery(company), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<PayrollSettingsDto>, ProblemHttpResult>> SaveSettingsAsync(string company, SettingsEdit b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SavePayrollSettingsCommand(company, b.Version, b.Input), ct)).ToOkResult();
 
     private static async Task<Results<Ok<IReadOnlyList<ComponentDto>>, ProblemHttpResult>> ListComponentsAsync(string company, ISender sender, CancellationToken ct) =>
         (await sender.Send(new ListComponentsQuery(company), ct)).ToOkResult();

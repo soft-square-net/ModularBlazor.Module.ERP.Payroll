@@ -19,6 +19,65 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.AttendanceAggregate.AttendanceCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("AbsenceDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("DaysWorked")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("LateMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("OvertimeHours")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<decimal>("UnpaidLeaveDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EmployeeNumber", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("erp_payroll_attendance", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate.CompanyCopy", b =>
                 {
                     b.Property<int>("Id")
@@ -319,6 +378,86 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                     b.ToTable("erp_payroll_tax_rules", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RunAggregate.PayrollRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("CalculatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CalculatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<int>("DaysInMonth")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DeductAbsence")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("HoursPerDay")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("OvertimeMultiplier")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("RequireAttendance")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RequireSecondApprover")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("erp_payroll_payroll_runs", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryComponent", b =>
                 {
                     b.Property<int>("Id")
@@ -441,6 +580,56 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         .IsUnique();
 
                     b.ToTable("erp_payroll_salary_structures", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SettingsAggregate.PayrollSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("DaysInMonth")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DeductAbsence")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("HoursPerDay")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("OvertimeMultiplier")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("RequireAttendance")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RequireSecondApprover")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode")
+                        .IsUnique();
+
+                    b.ToTable("erp_payroll_payroll_settings", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
@@ -570,6 +759,166 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         });
 
                     b.Navigation("Brackets");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.RunAggregate.PayrollRun", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Payroll.Core.RunAggregate.Payslip", "Payslips", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            b1.Property<int?>("AttendanceRevision")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("DaysEmployed")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("Deductions")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("EmployeeInsurance")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<string>("EmployeeNameAr")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("varchar(200)");
+
+                            b1.Property<string>("EmployeeNameEn")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("varchar(200)");
+
+                            b1.Property<string>("EmployeeNumber")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("varchar(20)");
+
+                            b1.Property<decimal>("EmployerInsurance")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("Gross")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("IncomeTax")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("Insurable")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("InsuranceWage")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("NetPay")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("OvertimeHours")
+                                .HasPrecision(7, 2)
+                                .HasColumnType("decimal(7,2)");
+
+                            b1.Property<DateOnly?>("PayFrom")
+                                .HasColumnType("date");
+
+                            b1.Property<int?>("PayVersion")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("PayableDays")
+                                .HasPrecision(7, 4)
+                                .HasColumnType("decimal(7,4)");
+
+                            b1.Property<int>("RunId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("StructureCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("varchar(20)");
+
+                            b1.Property<decimal>("Taxable")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal>("UnpaidDays")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("decimal(5,2)");
+
+                            b1.Property<string>("Warning")
+                                .HasMaxLength(1000)
+                                .HasColumnType("varchar(1000)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("RunId", "EmployeeNumber")
+                                .IsUnique();
+
+                            b1.ToTable("payslips", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RunId");
+
+                            b1.OwnsMany("ModularBlazor.Module.ERP.Payroll.Core.RunAggregate.PayslipLine", "Lines", b2 =>
+                                {
+                                    b2.Property<int>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("int");
+
+                                    b2.Property<decimal>("Amount")
+                                        .HasPrecision(18, 2)
+                                        .HasColumnType("decimal(18,2)");
+
+                                    b2.Property<string>("Code")
+                                        .IsRequired()
+                                        .HasMaxLength(20)
+                                        .HasColumnType("varchar(20)");
+
+                                    b2.Property<bool>("IsInsurable")
+                                        .HasColumnType("tinyint(1)");
+
+                                    b2.Property<bool>("IsTaxable")
+                                        .HasColumnType("tinyint(1)");
+
+                                    b2.Property<string>("Kind")
+                                        .IsRequired()
+                                        .HasMaxLength(20)
+                                        .HasColumnType("varchar(20)");
+
+                                    b2.Property<string>("NameAr")
+                                        .IsRequired()
+                                        .HasMaxLength(200)
+                                        .HasColumnType("varchar(200)");
+
+                                    b2.Property<string>("NameEn")
+                                        .IsRequired()
+                                        .HasMaxLength(200)
+                                        .HasColumnType("varchar(200)");
+
+                                    b2.Property<int>("PayslipId")
+                                        .HasColumnType("int");
+
+                                    b2.HasKey("Id");
+
+                                    b2.HasIndex("PayslipId");
+
+                                    b2.ToTable("payslip_lines", (string)null);
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PayslipId");
+                                });
+
+                            b1.Navigation("Lines");
+                        });
+
+                    b.Navigation("Payslips");
                 });
 
             modelBuilder.Entity("ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate.SalaryStructure", b =>

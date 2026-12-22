@@ -44,6 +44,11 @@ public sealed class EmployeeCopyByNumberSpec : SingleResultSpecification<Employe
     public EmployeeCopyByNumberSpec(string company, string number) => Query.Where(e => e.CompanyCode == company && e.Number == number);
 }
 
+public sealed class AllEmployeeCopiesSpec : Specification<EmployeeCopy>
+{
+    public AllEmployeeCopiesSpec(string company) => Query.Where(e => e.CompanyCode == company).OrderBy(e => e.Number).AsNoTracking();
+}
+
 public sealed class EmployeeCopiesSpec : Specification<EmployeeCopy>
 {
     public EmployeeCopiesSpec(string company, string? search, int take)

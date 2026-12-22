@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Payroll.Infrastructure;
 using ModularBlazor.Module.ERP.Payroll.UseCases;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Companies;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Attendance;
 using ModularBlazor.Module.ERP.Payroll.UseCases.Employees;
 
 namespace ModularBlazor.Module.ERP.Payroll.Web.Configurations;
@@ -22,6 +23,7 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<CompanyChangedHandler>(PayrollEvents.CompanyChanged);
         services.AddIntegrationHandler<EmployeeChangedHandler>(PayrollEvents.EmployeeChanged);
         services.AddIntegrationHandler<ContractChangedHandler>(PayrollEvents.ContractChanged);
+        services.AddIntegrationHandler<AttendanceClosedHandler>(PayrollEvents.AttendanceClosed);
 
         services.AddMediatorSourceGen();
         return services;

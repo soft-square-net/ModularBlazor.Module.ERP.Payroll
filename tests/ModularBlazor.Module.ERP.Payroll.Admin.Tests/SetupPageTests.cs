@@ -26,6 +26,26 @@ public sealed class SetupPageTests : PayrollTestContext
     }
 
     [Fact]
+    public void TheSettingsAreShownAndSavedAsTheyAre()
+    {
+        var page = Open();
+
+        page.WaitForAssertion(() => page.Find("#pr-st-form"));
+        page.Find("#pr-st-days").GetAttribute("value").ShouldBe("30");
+        page.Find("#pr-st-days").Change("31");
+        page.Find("#pr-st-overtime").Change("2");
+        page.Find("#pr-st-second").Change(false);
+        page.Find("#pr-st-form").Submit();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/erp-payroll/setup/HQ/settings")));
+        var body = Api.BodyOf["/api/erp-payroll/setup/HQ/settings"];
+        body.ShouldContain("\"daysInMonth\":31");
+        body.ShouldContain("\"overtimeMultiplier\":2");
+        body.ShouldContain("\"requireSecondApprover\":false");
+        body.ShouldContain("\"requireAttendance\":true");
+    }
+
+    [Fact]
     public void ListsInArabicWithArabicNamesAndWords()
     {
         InCulture("ar", () =>

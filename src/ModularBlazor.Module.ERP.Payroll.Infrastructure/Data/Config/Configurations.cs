@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Payroll.Core;
+using ModularBlazor.Module.ERP.Payroll.Core.AttendanceAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RunAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.SettingsAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 
 namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Config;
@@ -152,5 +155,84 @@ public sealed class TaxRuleConfiguration : IEntityTypeConfiguration<TaxRule>
             bracket.Property(b => b.Rate).HasPrecision(5, 2);
         });
         rule.Navigation(r => r.Brackets).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class PayrollSettingsConfiguration : IEntityTypeConfiguration<PayrollSettings>
+{
+    public void Configure(EntityTypeBuilder<PayrollSettings> settings)
+    {
+        settings.ToTable("payroll_settings");
+        settings.Property(s => s.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        settings.Property(s => s.HoursPerDay).HasPrecision(5, 2);
+        settings.Property(s => s.OvertimeMultiplier).HasPrecision(5, 2);
+        settings.Property(s => s.Version).IsConcurrencyToken();
+        settings.HasIndex(s => new { s.TenantId, s.CompanyCode }).IsUnique();
+    }
+}
+
+public sealed class AttendanceCopyConfiguration : IEntityTypeConfiguration<AttendanceCopy>
+{
+    public void Configure(EntityTypeBuilder<AttendanceCopy> attendance)
+    {
+        attendance.ToTable("attendance");
+        attendance.Property(a => a.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        attendance.Property(a => a.EmployeeNumber).HasMaxLength(20);
+        attendance.Property(a => a.DaysWorked).HasPrecision(5, 2);
+        attendance.Property(a => a.AbsenceDays).HasPrecision(5, 2);
+        attendance.Property(a => a.OvertimeHours).HasPrecision(7, 2);
+        attendance.Property(a => a.UnpaidLeaveDays).HasPrecision(5, 2);
+        attendance.HasIndex(a => new { a.TenantId, a.CompanyCode, a.EmployeeNumber, a.Year, a.Month }).IsUnique();
+    }
+}
+
+public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRun>
+{
+    public void Configure(EntityTypeBuilder<PayrollRun> run)
+    {
+        run.ToTable("payroll_runs");
+        run.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        run.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+        run.Property(r => r.Currency).HasMaxLength(3);
+        run.Property(r => r.HoursPerDay).HasPrecision(5, 2);
+        run.Property(r => r.OvertimeMultiplier).HasPrecision(5, 2);
+        run.Property(r => r.CalculatedBy).HasMaxLength(100);
+        run.Property(r => r.ApprovedBy).HasMaxLength(100);
+        run.Property(r => r.Version).IsConcurrencyToken();
+        run.Ignore(r => r.HasWarnings).Ignore(r => r.Gross).Ignore(r => r.Deductions).Ignore(r => r.EmployeeInsurance).Ignore(r => r.EmployerInsurance)
+            .Ignore(r => r.IncomeTax).Ignore(r => r.NetPay).Ignore(r => r.Settings);
+        run.HasIndex(r => new { r.TenantId, r.CompanyCode, r.Year, r.Month }).IsUnique();
+        run.OwnsMany(r => r.Payslips, slip =>
+        {
+            slip.ToTable("payslips");
+            slip.WithOwner().HasForeignKey("RunId");
+            slip.HasKey(p => p.Id);
+            slip.Property(p => p.EmployeeNumber).HasMaxLength(20);
+            slip.Property(p => p.EmployeeNameEn).HasMaxLength(Rules.NameMaxLength);
+            slip.Property(p => p.EmployeeNameAr).HasMaxLength(Rules.NameMaxLength);
+            slip.Property(p => p.StructureCode).HasMaxLength(SalaryStructure.CodeMaxLength);
+            slip.Property(p => p.Warning).HasMaxLength(1000);
+            foreach (var money in new[] { nameof(Payslip.Gross), nameof(Payslip.Taxable), nameof(Payslip.Insurable), nameof(Payslip.Deductions), nameof(Payslip.InsuranceWage),
+                         nameof(Payslip.EmployeeInsurance), nameof(Payslip.EmployerInsurance), nameof(Payslip.IncomeTax), nameof(Payslip.NetPay) })
+                slip.Property(money).HasPrecision(18, 2);
+            slip.Property(p => p.PayableDays).HasPrecision(7, 4);
+            slip.Property(p => p.UnpaidDays).HasPrecision(5, 2);
+            slip.Property(p => p.OvertimeHours).HasPrecision(7, 2);
+            slip.HasIndex("RunId", nameof(Payslip.EmployeeNumber)).IsUnique();
+            slip.OwnsMany(p => p.Lines, line =>
+            {
+                line.ToTable("payslip_lines");
+                line.WithOwner().HasForeignKey("PayslipId");
+                line.Property<int>("Id");
+                line.HasKey("Id");
+                line.Property(l => l.Code).HasMaxLength(SalaryComponent.CodeMaxLength);
+                line.Property(l => l.NameEn).HasMaxLength(Rules.NameMaxLength);
+                line.Property(l => l.NameAr).HasMaxLength(Rules.NameMaxLength);
+                line.Property(l => l.Kind).HasMaxLength(20);
+                line.Property(l => l.Amount).HasPrecision(18, 2);
+            });
+            slip.Navigation(p => p.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        run.Navigation(r => r.Payslips).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

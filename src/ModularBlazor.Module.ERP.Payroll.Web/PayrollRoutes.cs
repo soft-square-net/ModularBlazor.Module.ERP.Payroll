@@ -11,6 +11,7 @@ public sealed class PayrollRoutes : ICarterModule
         // One tag keeps one typed client (PayrollClient) for the module.
         SetupEndpoints.Map(app.MapGroup("/setup").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
         RulesEndpoints.Map(app.MapGroup("/rules").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
+        RunEndpoints.Map(app.MapGroup("/runs").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
         PayEndpoints.Map(app.MapGroup("/pay").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
     }
 }

@@ -1,0 +1,261 @@
+@page "/erp-payroll/runs"
+@inherits PayrollPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The monthly payroll run: open it, calculate (as often as needed), check the payslips, approve (locks it). *@
+
+<PageHeader Title="@L["Payroll runs"]" />
+
+<div class="mud-container pr-page">
+  <header class="pr-header">
+    <label class="pr-field">@L["Company"]
+      <select id="pr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-runs-card">
+    @* A plain table below: MudTail has no list component with row actions. *@
+    @if (_runs.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-runs">@L["No payroll runs yet."]</p>
+    }
+    else
+    {
+      <table class="pr-table" id="pr-runs">
+        <thead><tr><th>@L["Month"]</th><th>@L["Status"]</th><th>@L["Payslips"]</th><th>@L["Net pay"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _runs)
+          {
+            <tr data-month="@Key(r.Year, r.Month)">
+              <td><bdi dir="ltr">@Key(r.Year, r.Month)</bdi></td>
+              <td>@StatusText(r.Status)@(r.HasWarnings ? " ⚠" : "")</td>
+              <td>@r.PayslipCount</td>
+              <td><bdi dir="ltr">@Money(r.NetPay)</bdi></td>
+              <td class="pr-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-run-open" @onclick="() => OpenRunAsync(r.Year, r.Month)" disabled="@Busy">@L["Open"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <form class="pr-actions pr-status" id="pr-run-new-form" @onsubmit="NewRunAsync" @onsubmit:preventDefault>
+      <label class="pr-field pr-inline">@L["Year"]<input id="pr-run-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_year" /></label>
+      <label class="pr-field pr-inline">@L["Month"]<input id="pr-run-month" type="number" min="1" max="12" class="mud-input-slot" dir="ltr" @bind="_month" /></label>
+      <button type="submit" id="pr-run-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Start a run"]</button>
+    </form>
+  </section>
+
+  @if (_run is { } run)
+  {
+    <section class="mud-paper mud-elevation-2 pr-card" id="pr-run-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Payroll of {0}", Key(run.Year, run.Month)] - <span id="pr-run-status">@StatusText(run.Status)</span></h2>
+
+      @if (run.CalculatedAt is { } at)
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-calculated">@L["Calculated {0} by {1}", at.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), run.CalculatedBy ?? "-"]</p>
+      }
+      @if (run.ApprovedAt is { } approved)
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-approved">@L["Approved {0} by {1}", approved.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), run.ApprovedBy ?? "-"]</p>
+      }
+
+      <div class="pr-row-actions">
+        @if (run.Status is "draft" or "calculated")
+        {
+          <button type="button" id="pr-run-calculate" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="CalculateAsync" disabled="@Busy">@(run.Status == "draft" ? L["Calculate"] : L["Calculate again"])</button>
+        }
+        @if (run.Status == "calculated")
+        {
+          <button type="button" id="pr-run-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@(Busy || run.HasWarnings)">@L["Approve and lock"]</button>
+        }
+        @if (run.Status is "draft" or "calculated")
+        {
+          <button type="button" id="pr-run-delete" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Discard the run"]</button>
+        }
+      </div>
+
+      @if (run.HasWarnings)
+      {
+        <p class="mud-typography mud-typography-body2 pr-error" id="pr-run-warnings">@L["Some payslips have warnings: put them right and calculate again. The run cannot be approved until then."]</p>
+      }
+
+      @if (run.PayslipCount > 0)
+      {
+        <table class="pr-table" id="pr-run-totals">
+          <thead><tr><th>@L["Gross"]</th><th>@L["Deductions"]</th><th>@L["Social insurance (employee)"]</th><th>@L["Income tax"]</th><th>@L["Net pay"]</th><th>@L["Social insurance (employer, not deducted)"]</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><bdi dir="ltr">@Money(run.Gross)</bdi></td><td><bdi dir="ltr">@Money(run.Deductions)</bdi></td><td><bdi dir="ltr">@Money(run.EmployeeInsurance)</bdi></td>
+              <td><bdi dir="ltr">@Money(run.IncomeTax)</bdi></td><td><bdi dir="ltr">@Money(run.NetPay)</bdi></td><td><bdi dir="ltr">@Money(run.EmployerInsurance)</bdi></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="mud-typography mud-typography-body2 pr-muted">@L["Choose a payslip to see its lines."]</p>
+      }
+      else if (run.Status != "draft")
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-empty">@L["No employee was paid this month."]</p>
+      }
+
+      <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenPayslipAsync" EmptyText="@L["No payslips."]" />
+    </section>
+  }
+
+  @if (_slip is { } slip)
+  {
+    <section class="mud-paper mud-elevation-2 pr-card" id="pr-slip-card">
+      <h2 class="mud-typography mud-typography-h6">@slip.EmployeeNumber - @Name(slip.EmployeeNameEn, slip.EmployeeNameAr)</h2>
+      @if (slip.Warning is { } warning)
+      {
+        <p class="mud-typography mud-typography-body2 pr-error" id="pr-slip-warning" role="alert">@warning</p>
+      }
+      <table class="pr-table" id="pr-slip-lines">
+        <caption>@L["{0} days paid of {1} employed; {2} unpaid days; {3} overtime hours", slip.PayableDays.ToString("0.##", CultureInfo.InvariantCulture), slip.DaysEmployed, slip.UnpaidDays.ToString("0.##", CultureInfo.InvariantCulture), slip.OvertimeHours.ToString("0.##", CultureInfo.InvariantCulture)]</caption>
+        <thead><tr><th>@L["Component"]</th><th>@L["Kind"]</th><th>@L["Amount"]</th></tr></thead>
+        <tbody>
+          @foreach (var l in slip.Lines)
+          {
+            <tr data-code="@l.Code"><td>@Name(l.NameEn, l.NameAr)</td><td>@(l.Kind == "deduction" ? L["Deduction"] : L["Earning"])</td><td><bdi dir="ltr">@Money(l.Amount)</bdi></td></tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr><th colspan="2">@L["Gross"]</th><th><bdi dir="ltr">@Money(slip.Gross)</bdi></th></tr>
+          <tr><td colspan="2">@L["Social insurance (employee)"]</td><td><bdi dir="ltr">@Money(slip.EmployeeInsurance)</bdi></td></tr>
+          <tr><td colspan="2">@L["Income tax"]</td><td><bdi dir="ltr">@Money(slip.IncomeTax)</bdi></td></tr>
+          <tr id="pr-slip-net"><th colspan="2">@L["Net pay"]</th><th><bdi dir="ltr">@Money(slip.NetPay)</bdi></th></tr>
+        </tfoot>
+      </table>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private List<RunDto> _runs = [];
+  private RunDto? _run;
+  private PayslipDto? _slip;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+  private string _company = "";
+  private int _year = DateTime.Today.Year;
+  private int _month = DateTime.Today.Month;
+
+  private static string Key(int year, int month) => $"{year}-{month:00}";
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private string StatusText(string status) => status switch
+  {
+    "calculated" => L["Calculated"].Value,
+    "approved" => L["Approved"].Value,
+    "posted" => L["Posted"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "id", title = L["Number"].Value, width = "100px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "gross", title = L["Gross"].Value, width = "120px" },
+    new { key = "insurance", title = L["Social insurance (employee)"].Value, width = "120px" },
+    new { key = "tax", title = L["Income tax"].Value, width = "110px" },
+    new { key = "net", title = L["Net pay"].Value, width = "120px" },
+    new { key = "state", title = L["Status"].Value, width = "200px" },
+  ];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadRunsAsync();
+    }
+    // The table exists only while a run is shown, so its rows are given after the render that creates it.
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task LoadRunsAsync()
+  {
+    _run = null;
+    _slip = null;
+    if (_company.Length == 0) return;
+    await RunAsync(async () => _runs = [.. await Api.ListRunsAsync(_company)]);
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadRunsAsync();
+  }
+
+  private async Task NewRunAsync() => await RunAsync(async () =>
+  {
+    var run = await Api.OpenRunAsync(_company, _year, _month);
+    _runs = [.. await Api.ListRunsAsync(_company)];
+    await ShowAsync(run);
+  });
+
+  private async Task OpenRunAsync(int year, int month) => await RunAsync(async () => await ShowAsync(await Api.GetRunAsync(_company, year, month)));
+
+  private Task ShowAsync(RunDto run)
+  {
+    _run = run;
+    _slip = null;
+    _rows = [.. run.Payslips.Select(p => (object)new
+    {
+      id = p.EmployeeNumber, name = Name(p.EmployeeNameEn, p.EmployeeNameAr), gross = Money(p.Gross), insurance = Money(p.EmployeeInsurance), tax = Money(p.IncomeTax),
+      net = Money(p.NetPay), state = p.Warning ?? "",
+    })];
+    return Task.CompletedTask;
+  }
+
+  private async Task CalculateAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await ShowAsync(await Api.CalculateRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task ApproveAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await ShowAsync(await Api.ApproveRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    await MudTail.ToastAsync(L["Saved."], "success");
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task DeleteAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await Api.DeleteRunAsync(_company, run.Year, run.Month);
+    _run = null;
+    _slip = null;
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task OpenPayslipAsync(string number)
+  {
+    if (_run is not { } run) return;
+    await RunAsync(async () => _slip = await Api.GetPayslipAsync(_company, run.Year, run.Month, number));
+  }
+}

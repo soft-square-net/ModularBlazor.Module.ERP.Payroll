@@ -2,10 +2,13 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.Payroll.Core.AttendanceAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RunAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.SettingsAggregate;
 using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
 
 namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data;
@@ -31,6 +34,9 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     public DbSet<EmployeePay> Pay => Set<EmployeePay>();
     public DbSet<InsuranceRule> InsuranceRules => Set<InsuranceRule>();
     public DbSet<TaxRule> TaxRules => Set<TaxRule>();
+    public DbSet<PayrollSettings> Settings => Set<PayrollSettings>();
+    public DbSet<AttendanceCopy> Attendance => Set<AttendanceCopy>();
+    public DbSet<PayrollRun> Runs => Set<PayrollRun>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

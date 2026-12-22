@@ -1,0 +1,295 @@
+using System.Text.Json;
+using Ardalis.Result;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Security;
+using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.Payroll.Core.AttendanceAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.EmployeeAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.PayAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RulesAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.RunAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.SalaryAggregate;
+using ModularBlazor.Module.ERP.Payroll.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.Payroll.Infrastructure.Data;
+using ModularBlazor.Module.ERP.Payroll.UseCases;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Attendance;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Companies;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Runs;
+using ModularBlazor.Module.ERP.Payroll.UseCases.Setup;
+
+namespace ModularBlazor.Module.ERP.Payroll.IntegrationTests.Data;
+
+/// <summary>Payroll runs in a real database: opening, calculating, approving with its checks, and settings. The figures are illustrations.</summary>
+public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class Clock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2027, 7, 10, 9, 0, 0, TimeSpan.Zero);
+    }
+
+    private sealed class NoCompanies : ICompanyLookup
+    {
+        public Task<CompanyInfo?> FindAsync(string code, CancellationToken ct) => Task.FromResult<CompanyInfo?>(null);
+    }
+
+    private sealed class Access(string? user) : IAccessScopes
+    {
+        public string? UserId => user;
+        public Task<bool> HasPermissionAsync(string permission, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> HasPermissionAsync(string permission, IReadOnlyCollection<string> resourceScopes, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<IReadOnlyList<string>> ScopesAsync(string permission, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyCollection<string>> PermissionsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyCollection<string>>([]);
+        public Task<bool> UserHasPermissionAsync(string userId, string permission, IReadOnlyCollection<string> resourceScopes, CancellationToken ct = default) => Task.FromResult(true);
+    }
+
+    private sealed class Fixture(PayrollDbContext context, string? user = "ann")
+    {
+        private readonly TimeProvider _clock = new Clock();
+        private CompanyDirectory Companies => new(new EfRepository<CompanyCopy>(context), new NoCompanies());
+        private EfRepository<T> Repo<T>() where T : class, IAggregateRoot => new(context);
+
+        private async Task<T> SaveAsync<T>(ValueTask<T> work)
+        {
+            var result = await work;
+            await context.SaveChangesAsync(Ct);
+            return result;
+        }
+
+        public Task<Result<RunDto>> OpenAsync(int year, int month) => SaveAsync(new OpenRunHandler(Repo<PayrollRun>(), Companies, _clock).Handle(new OpenRunCommand("hq", year, month), Ct));
+        public Task<Result<RunDto>> CalculateAsync(int year, int month, int version) =>
+            SaveAsync(new CalculateRunHandler(Repo<PayrollRun>(), Repo<EmployeeCopy>(), Repo<EmployeePay>(), Repo<SalaryStructure>(), Repo<SalaryComponent>(), Repo<AttendanceCopy>(),
+                Repo<InsuranceRule>(), Repo<TaxRule>(), Repo<PayrollSettings>(), new Access(user), _clock).Handle(new CalculateRunCommand("hq", year, month, version), Ct));
+        public Task<Result<RunDto>> ApproveAsync(int year, int month, int version) =>
+            SaveAsync(new ApproveRunHandler(Repo<PayrollRun>(), Repo<EmployeeCopy>(), Repo<EmployeePay>(), Repo<AttendanceCopy>(), new Access(user), _clock)
+                .Handle(new ApproveRunCommand("hq", year, month, version), Ct));
+        public Task<Result> DeleteAsync(int year, int month) => SaveAsync(new DeleteRunHandler(Repo<PayrollRun>()).Handle(new DeleteRunCommand("hq", year, month), Ct));
+        public ValueTask<Result<RunDto>> GetAsync(int year, int month) => new GetRunHandler(Repo<PayrollRun>()).Handle(new GetRunQuery("hq", year, month), Ct);
+        public ValueTask<Result<IReadOnlyList<RunDto>>> ListAsync() => new ListRunsHandler(Repo<PayrollRun>(), Companies).Handle(new ListRunsQuery("hq"), Ct);
+        public ValueTask<Result<PayslipDto>> PayslipAsync(int year, int month, string employee) => new GetPayslipHandler(Repo<PayrollRun>()).Handle(new GetPayslipQuery("hq", year, month, employee), Ct);
+        public ValueTask<Result<PayrollSettingsDto>> SettingsAsync() => new GetPayrollSettingsHandler(Repo<PayrollSettings>(), Companies).Handle(new GetPayrollSettingsQuery("hq"), Ct);
+        public Task<Result<PayrollSettingsDto>> SaveSettingsAsync(int? version, int days = 30, decimal overtime = 1.35m, bool requireAttendance = true) =>
+            SaveAsync(new SavePayrollSettingsHandler(Repo<PayrollSettings>(), Companies).Handle(
+                new SavePayrollSettingsCommand("hq", version, new PayrollSettingsInput(days, 8, overtime, true, requireAttendance, true)), Ct));
+    }
+
+    /// <summary>HQ (EGP), tables in force, a structure, and employees: E-001 paid in full, E-002 left in May (not in June), E-003 hired in July (not in June), E-004 with no pay yet.</summary>
+    private async Task SeedAsync(string tenant)
+    {
+        await using var context = database.For(tenant);
+        context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
+        context.Add(EmployeeCopy.Create("HQ", "E-001", "Mona Adel", "منى عادل", "active", new DateOnly(2020, 1, 1), null, 1));
+        context.Add(EmployeeCopy.Create("HQ", "E-002", "Omar Said", "عمر سعيد", "left", new DateOnly(2020, 1, 1), new DateOnly(2027, 5, 20), 1));
+        context.Add(EmployeeCopy.Create("HQ", "E-003", "Sara Nabil", "سارة نبيل", "active", new DateOnly(2027, 7, 1), null, 1));
+        context.Add(EmployeeCopy.Create("HQ", "E-004", "Ali Hany", "علي هاني", "active", new DateOnly(2026, 1, 1), null, 1));
+        context.Add(SalaryComponent.Create("HQ", "basic", new ComponentDetails("Basic", null, ComponentKind.Earning, CalculationKind.Fixed, null, 0, null, true, true)));
+        context.Add(SalaryComponent.Create("HQ", "housing", new ComponentDetails("Housing", null, ComponentKind.Earning, CalculationKind.Percent, "basic", 20, null, true, false)));
+        context.Add(SalaryComponent.Create("HQ", "loan", new ComponentDetails("Loan", null, ComponentKind.Deduction, CalculationKind.Fixed, null, 0, null, false, false)));
+        context.Add(SalaryStructure.Create("HQ", "staff", "Staff", null, [new("basic", null), new("housing", null), new("loan", 0)]));
+        context.Add(EmployeePay.Create("HQ", "E-001", new DateOnly(2027, 1, 1), "staff", [new("basic", 6000), new("loan", 300)]));
+        context.Add(EmployeePay.Create("HQ", "E-002", new DateOnly(2027, 1, 1), "staff", [new("basic", 4000)]));
+        context.Add(InsuranceRule.Create("HQ", new DateOnly(2027, 1, 1), 2300, 14500, 11, 18.75m));
+        context.Add(TaxRule.Create("HQ", new DateOnly(2027, 1, 1), 20000, [new(40000, 0), new(55000, 10), new(null, 15)]));
+        await context.SaveChangesAsync(Ct);
+    }
+
+    private static async Task HearAsync(PayrollDbContext context, AttendanceClosed a)
+    {
+        var envelope = new IntegrationEnvelope(Guid.NewGuid(), "erp-hr.attendance-closed.v1", "t", "attendance", DateTimeOffset.UnixEpoch, "test", "erp-hr",
+            JsonSerializer.SerializeToElement(a, IntegrationEnvelope.JsonOptions));
+        await new AttendanceClosedHandler(new EfRepository<AttendanceCopy>(context)).HandleAsync(envelope, Ct);
+        await context.SaveChangesAsync(Ct);
+    }
+
+    private static AttendanceClosed June(string employee, decimal unpaid, int revision, decimal overtime = 0) =>
+        new("hq", employee, 2027, 6, 21, 0, 0, overtime, unpaid, revision);
+
+    [Fact]
+    public async Task AttendanceEventsMakeAndReplaceTheCopyAndAnOlderRevisionIsIgnored()
+    {
+        await SeedAsync("u1");
+        await using var context = database.For("u1");
+
+        await HearAsync(context, June("e-001", 2, 1));
+        await HearAsync(context, June("E-001", 5, 3));
+        await HearAsync(context, June("E-001", 9, 2));
+
+        var copy = context.Attendance.Single();
+        (copy.EmployeeNumber, copy.UnpaidLeaveDays, copy.Revision).ShouldBe(("E-001", 5m, 3));
+    }
+
+    [Fact]
+    public async Task ARunIsOpenedOncePerMonthAndNeverForAMonthThatHasNotBegun()
+    {
+        await SeedAsync("u2");
+        await using var context = database.For("u2");
+        var f = new Fixture(context);
+
+        var opened = await f.OpenAsync(2027, 6);
+        var again = await f.OpenAsync(2027, 6);
+        var future = await f.OpenAsync(2027, 8);
+        var bad = await f.OpenAsync(2027, 13);
+
+        (opened.Status, opened.Value.Status, opened.Value.Currency, opened.Value.Version).ShouldBe((ResultStatus.Ok, "draft", "EGP", 0));
+        (again.Status, future.Status, bad.Status).ShouldBe((ResultStatus.Conflict, ResultStatus.Invalid, ResultStatus.Invalid));
+        (await f.OpenAsync(2027, 7)).IsSuccess.ShouldBeTrue(); // the current month
+        (await f.ListAsync()).Value.Select(r => r.Month).ShouldBe([7, 6]);
+        (await f.GetAsync(2027, 5)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task CalculatingPaysThoseEmployedInTheMonthAndFlagsWhoIsNotRight()
+    {
+        await SeedAsync("u3");
+        await using var context = database.For("u3");
+        var f = new Fixture(context);
+        await HearAsync(context, June("E-001", 3, 1, overtime: 10));
+        await f.OpenAsync(2027, 6);
+
+        var run = (await f.CalculateAsync(2027, 6, 0)).Value;
+
+        run.Status.ShouldBe("calculated");
+        run.Payslips.Select(p => p.EmployeeNumber).ShouldBe(["E-001", "E-004"]); // E-002 left in May, E-003 starts in July
+        var mona = run.Payslips[0];
+        mona.UnpaidDays.ShouldBe(3m);
+        mona.Warning.ShouldBeNull();
+        (mona.Gross, mona.EmployeeInsurance, mona.EmployerInsurance).ShouldBe((6480m + 405m, 5400m * 0.11m, 5400m * 0.1875m)); // 7200 * 27/30 + overtime; insurable 5400
+        run.Payslips[1].Warning.ShouldBe("No pay is set on 2027-06-30.");
+        (run.HasWarnings, run.PayslipCount, run.CalculatedBy, run.Version).ShouldBe((true, 2, "ann", 1));
+        (await Should.ThrowAsync<DomainException>(async () => await new Fixture(context, "bob").ApproveAsync(2027, 6, 1))).Message.ShouldContain("warnings");
+    }
+
+    [Fact]
+    public async Task APayslipKeepsItsLinesAndWhatItWasBasedOn()
+    {
+        await SeedAsync("u4");
+        await using var context = database.For("u4");
+        var f = new Fixture(context);
+        await HearAsync(context, June("E-001", 0, 4));
+        await f.OpenAsync(2027, 6);
+        await f.CalculateAsync(2027, 6, 0);
+
+        var slip = (await f.PayslipAsync(2027, 6, "e-001")).Value;
+
+        slip.Lines.Select(l => (l.Code, l.Kind, l.Amount)).ShouldBe([("BASIC", "earning", 6000m), ("HOUSING", "earning", 1200m), ("LOAN", "deduction", 300m)]);
+        (slip.AttendanceRevision, slip.PayFrom, slip.StructureCode, slip.Currency, slip.RunStatus).ShouldBe((4, new DateOnly(2027, 1, 1), "STAFF", "EGP", "calculated"));
+        (slip.Gross, slip.Insurable, slip.EmployeeInsurance, slip.IncomeTax, slip.NetPay).ShouldBe((7200m, 6000m, 660m, 168.50m, 7200m - 300m - 660m - 168.50m));
+        (await f.PayslipAsync(2027, 6, "E-002")).Status.ShouldBe(ResultStatus.NotFound);
+        (await f.PayslipAsync(2027, 5, "E-001")).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    private async Task<(PayrollDbContext Context, int Version)> ReadyAsync(string tenant)
+    {
+        await SeedAsync(tenant);
+        var context = database.For(tenant);
+        var f = new Fixture(context);
+        await HearAsync(context, June("E-001", 0, 1));
+        context.Add(EmployeePay.Create("HQ", "E-004", new DateOnly(2027, 1, 1), "staff", [new("basic", 3000)]));
+        await context.SaveChangesAsync(Ct);
+        await HearAsync(context, June("E-004", 0, 1));
+        await f.OpenAsync(2027, 6);
+        return (context, (await f.CalculateAsync(2027, 6, 0)).Value.Version);
+    }
+
+    [Fact]
+    public async Task ApprovalChecksTheVersionTheCalculatorAndLocks()
+    {
+        var (context, version) = await ReadyAsync("u6");
+        await using var _ = context;
+        var ann = new Fixture(context, "ann");
+        var bob = new Fixture(context, "bob");
+
+        await Should.ThrowAsync<DomainException>(async () => await ann.ApproveAsync(2027, 6, version)); // four eyes
+        (await bob.ApproveAsync(2027, 6, 99)).Status.ShouldBe(ResultStatus.Conflict); // stale
+        var approved = await bob.ApproveAsync(2027, 6, version);
+
+        (approved.Value.Status, approved.Value.ApprovedBy, approved.Value.Version).ShouldBe(("approved", "bob", version + 1));
+        approved.Value.NetPay.ShouldBe(approved.Value.Payslips.Sum(p => p.NetPay));
+        (await ann.CalculateAsync(2027, 6, version + 1)).Status.ShouldBe(ResultStatus.Conflict);
+        (await bob.ApproveAsync(2027, 6, version + 1)).Status.ShouldBe(ResultStatus.Conflict);
+        (await ann.DeleteAsync(2027, 6)).Status.ShouldBe(ResultStatus.Conflict);
+        (await ann.GetAsync(2027, 6)).Value.Status.ShouldBe("approved");
+    }
+
+    [Fact]
+    public async Task ApprovalRefusesWhenAttendanceChangedAfterTheCalculation()
+    {
+        var (context, version) = await ReadyAsync("u7");
+        await using var _ = context;
+        await HearAsync(context, June("E-001", 4, 2)); // HR closed the month again
+
+        var refused = await new Fixture(context, "bob").ApproveAsync(2027, 6, version);
+
+        refused.Status.ShouldBe(ResultStatus.Conflict);
+        refused.Errors.Single().ShouldContain("E-001");
+        var fresh = await new Fixture(context, "ann").CalculateAsync(2027, 6, version);
+        (await new Fixture(context, "bob").ApproveAsync(2027, 6, fresh.Value.Version)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ApprovalRefusesWhenPayChangedAfterTheCalculation()
+    {
+        var (context, version) = await ReadyAsync("u8");
+        await using var _ = context;
+        var pay = context.Pay.Single(p => p.EmployeeNumber == "E-001");
+        pay.Update("staff", [new("basic", 7000), new("loan", 300)]);
+        await context.SaveChangesAsync(Ct);
+
+        var refused = await new Fixture(context, "bob").ApproveAsync(2027, 6, version);
+
+        refused.Status.ShouldBe(ResultStatus.Conflict);
+        refused.Errors.Single().ShouldContain("E-001");
+    }
+
+    [Fact]
+    public async Task ARunThatIsNotApprovedCanBeDiscardedAndOpenedAgain()
+    {
+        var (context, _) = await ReadyAsync("u9");
+        await using var __ = context;
+        var f = new Fixture(context);
+
+        (await f.DeleteAsync(2027, 6)).IsSuccess.ShouldBeTrue();
+        (await f.DeleteAsync(2027, 6)).Status.ShouldBe(ResultStatus.NotFound);
+        (await f.OpenAsync(2027, 6)).IsSuccess.ShouldBeTrue();
+        context.Set<PayrollRun>().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ARunKeepsTheSettingsItWasCalculatedWithAndWithoutAttendanceTheCompanyCanOptOut()
+    {
+        await SeedAsync("u10");
+        await using var context = database.For("u10");
+        var f = new Fixture(context);
+        (await f.SettingsAsync()).Value.Version.ShouldBeNull(); // the defaults, not saved yet
+        await f.OpenAsync(2027, 6);
+        var first = (await f.CalculateAsync(2027, 6, 0)).Value;
+        first.Payslips.Single(p => p.EmployeeNumber == "E-001").Warning.ShouldContain("attendance");
+
+        var saved = await f.SaveSettingsAsync(null, days: 31, overtime: 2m, requireAttendance: false);
+        var second = (await f.CalculateAsync(2027, 6, first.Version)).Value;
+
+        (saved.Value.Version, saved.Value.DaysInMonth).ShouldBe((0, 31));
+        (second.DaysInMonth, second.OvertimeMultiplier, second.RequireAttendance).ShouldBe((31, 2m, false));
+        second.Payslips.Single(p => p.EmployeeNumber == "E-001").Warning.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SettingsAreChangedWithTheVersionAndCheckedAndPerTenant()
+    {
+        await SeedAsync("u11");
+        await SeedAsync("u12");
+        await using var context = database.For("u11");
+        var f = new Fixture(context);
+
+        (await f.SaveSettingsAsync(3)).Status.ShouldBe(ResultStatus.Conflict); // none saved yet
+        await f.SaveSettingsAsync(null);
+        (await f.SaveSettingsAsync(null)).Status.ShouldBe(ResultStatus.Conflict);
+        (await f.SaveSettingsAsync(7)).Status.ShouldBe(ResultStatus.Conflict);
+        await Should.ThrowAsync<DomainException>(async () => await f.SaveSettingsAsync(0, days: 20));
+        (await f.SaveSettingsAsync(0, days: 28)).Value.Version.ShouldBe(1);
+        await using var other = database.For("u12");
+        (await new Fixture(other).SettingsAsync()).Value.Version.ShouldBeNull();
+    }
+}
