@@ -1,0 +1,1031 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Payroll",
+    "description": "ERP payroll: salary components and structures, and each employee's dated pay. The Egypt insurance and tax rules, payroll runs and payslips follow. Pay lives only here, never in HR.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/erp-payroll/setup/{company}/components": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListComponents",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComponentDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_CreateComponent",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComponent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/setup/{company}/components/{code}": {
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_UpdateComponent",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/setup/{company}/structures": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListStructures",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StructureDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_CreateStructure",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStructure"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/setup/{company}/structures/{code}": {
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_UpdateStructure",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructureEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/pay/{company}/employees": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListEmployees",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PayrollEmployeeDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/pay/{company}/{employee}": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_ListPay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeePayDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/pay/{company}/{employee}/breakdown": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_GetPayBreakdown",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayBreakdownDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-payroll/pay/{company}/{employee}/{effectiveFrom}": {
+      "put": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_SavePay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeePayDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Payroll"
+        ],
+        "operationId": "Payroll_DeletePay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ComponentDto": {
+        "required": [
+          "companyCode",
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "calculation",
+          "baseComponent",
+          "percent",
+          "formula",
+          "isTaxable",
+          "isInsurable",
+          "isActive",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "calculation": {
+            "type": "string"
+          },
+          "baseComponent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "formula": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTaxable": {
+            "type": "boolean"
+          },
+          "isInsurable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ComponentEdit": {
+        "required": [
+          "version",
+          "input",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ComponentInput"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ComponentInput": {
+        "required": [
+          "nameEn",
+          "nameAr",
+          "kind",
+          "calculation",
+          "baseComponent",
+          "percent",
+          "formula",
+          "isTaxable",
+          "isInsurable"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "calculation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseComponent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "formula": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTaxable": {
+            "type": "boolean"
+          },
+          "isInsurable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmployeePayDto": {
+        "required": [
+          "companyCode",
+          "employeeNumber",
+          "effectiveFrom",
+          "structureCode",
+          "amounts",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "employeeNumber": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "structureCode": {
+            "type": "string"
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayAmountDto"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NewComponent": {
+        "required": [
+          "code",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ComponentInput"
+          }
+        }
+      },
+      "NewStructure": {
+        "required": [
+          "code",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/StructureInput"
+          }
+        }
+      },
+      "PayAmountDto": {
+        "required": [
+          "componentCode",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "componentCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PayBreakdownDto": {
+        "required": [
+          "companyCode",
+          "employeeNumber",
+          "currency",
+          "effectiveFrom",
+          "structureCode",
+          "lines",
+          "gross",
+          "taxable",
+          "insurable",
+          "deductions",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "employeeNumber": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "structureCode": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayLineDto"
+            }
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "taxable": {
+            "type": "number",
+            "format": "double"
+          },
+          "insurable": {
+            "type": "number",
+            "format": "double"
+          },
+          "deductions": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PayEdit": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/PayInput"
+          }
+        }
+      },
+      "PayInput": {
+        "required": [
+          "structureCode",
+          "amounts"
+        ],
+        "type": "object",
+        "properties": {
+          "structureCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amounts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PayAmountDto"
+            }
+          }
+        }
+      },
+      "PayLineDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "amount",
+          "isTaxable",
+          "isInsurable"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isTaxable": {
+            "type": "boolean"
+          },
+          "isInsurable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PayrollEmployeeDto": {
+        "required": [
+          "companyCode",
+          "number",
+          "nameEn",
+          "nameAr",
+          "status",
+          "hireDate",
+          "leftOn"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "hireDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "leftOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "StructureDto": {
+        "required": [
+          "companyCode",
+          "code",
+          "nameEn",
+          "nameAr",
+          "lines",
+          "isActive",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructureLineDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StructureEdit": {
+        "required": [
+          "version",
+          "input",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/StructureInput"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StructureInput": {
+        "required": [
+          "nameEn",
+          "nameAr",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StructureLineDto"
+            }
+          }
+        }
+      },
+      "StructureLineDto": {
+        "required": [
+          "componentCode",
+          "defaultAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "componentCode": {
+            "type": "string"
+          },
+          "defaultAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Payroll"
+    }
+  ]
+}

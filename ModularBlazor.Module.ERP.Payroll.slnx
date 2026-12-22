@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.Core/ModularBlazor.Module.ERP.Payroll.Core.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.UseCases/ModularBlazor.Module.ERP.Payroll.UseCases.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.Infrastructure/ModularBlazor.Module.ERP.Payroll.Infrastructure.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.Web/ModularBlazor.Module.ERP.Payroll.Web.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.Client/ModularBlazor.Module.ERP.Payroll.Client.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Payroll.Admin/ModularBlazor.Module.ERP.Payroll.Admin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModularBlazor.Module.ERP.Payroll.UnitTests/ModularBlazor.Module.ERP.Payroll.UnitTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.Payroll.IntegrationTests/ModularBlazor.Module.ERP.Payroll.IntegrationTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.Payroll.Admin.Tests/ModularBlazor.Module.ERP.Payroll.Admin.Tests.csproj" />
+  </Folder>
+</Solution>

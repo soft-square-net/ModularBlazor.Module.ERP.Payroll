@@ -1,0 +1,24 @@
+/* ModularBlazor.Module.ERP.Payroll.Admin: layout around MudTail's components. Colours come from the --mud-palette-* tokens of UI.MudTail.
+   Right-to-left ready: logical properties only (block/inline, start/end), never left/right, so Arabic mirrors by itself. */
+.pr-page { padding-block: 8px 32px; }
+.pr-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-block-end: 16px; }
+.pr-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.pr-inline { margin: 0; min-inline-size: 220px; }
+.pr-muted { color: var(--mud-palette-text-secondary); }
+.pr-error { color: var(--mud-palette-error); }
+.pr-card { padding: 20px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
+.pr-card h2 { margin-block: 0 12px; margin-inline: 0; }
+.pr-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 16px; }
+.pr-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; grid-column: 1 / -1; }
+.pr-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; margin-block-start: 12px; }
+.pr-field { display: flex; flex-direction: column; gap: 4px; }
+.pr-field .mud-input-slot { border-block-end: 1px solid var(--mud-palette-lines-inputs); padding-block: 6px; }
+.pr-check { flex-direction: row; align-items: center; gap: 8px; }
+.pr-status { margin-block-start: 16px; padding-block-start: 12px; border-block-start: 1px solid var(--mud-palette-lines-default); }
+.pr-contracts { border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); padding: 12px; margin-block: 16px 0; margin-inline: 0; min-inline-size: 0; }
+.pr-table { inline-size: 100%; border-collapse: collapse; margin-block-end: 8px; }
+.pr-table th, .pr-table td { text-align: start; padding: 6px 8px; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.pr-row-actions-cell { white-space: nowrap; }
+/* Leave calendar: an approved leave is solid, a submitted one (still to be decided) is muted. */
+.tone-approved { background: var(--mud-palette-success); color: var(--mud-palette-success-text, #fff); }
+.tone-submitted { background: var(--mud-palette-warning); color: var(--mud-palette-warning-text, #000); }

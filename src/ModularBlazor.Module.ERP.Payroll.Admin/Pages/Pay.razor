@@ -1,0 +1,276 @@
+@page "/erp-payroll"
+@page "/erp-payroll/pay"
+@inherits PayrollPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* An employee's pay: the structure it follows and the amounts of its fixed components, from a date on; and what it comes to in a month. *@
+
+<PageHeader Title="@L["Employee pay"]" />
+
+<div class="mud-container pr-page">
+  <header class="pr-header">
+    <label class="pr-field">@L["Company"]
+      <select id="pr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
+  }
+
+  @if (_selected is { } employee)
+  {
+    <section class="mud-paper mud-elevation-2 pr-card" id="pr-pay-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Pay of {0}", $"{employee.Number} - {Name(employee.NameEn, employee.NameAr)}"]</h2>
+
+      @* The history is a plain table: MudTail has no list component with row actions. *@
+      @if (_pay.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-pay">@L["No pay has been set yet."]</p>
+      }
+      else
+      {
+        <table class="pr-table" id="pr-pay-table">
+          <thead><tr><th>@L["From"]</th><th>@L["Structure"]</th><th>@L["Amounts"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var p in _pay)
+            {
+              <tr data-from="@Day(p.EffectiveFrom)">
+                <td><bdi dir="ltr">@Day(p.EffectiveFrom)</bdi></td>
+                <td>@p.StructureCode</td>
+                <td>@string.Join(", ", p.Amounts.Select(a => $"{a.ComponentCode} {a.Amount.ToString("0.##", CultureInfo.InvariantCulture)}"))</td>
+                <td class="pr-row-actions-cell">
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-pay-edit" @onclick="() => EditPay(p)" disabled="@Busy">@L["Edit"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-pay-show" @onclick="() => ShowBreakdownAsync(p.EffectiveFrom)" disabled="@Busy">@L["Show the month"]</button>
+                  @if (p.EffectiveFrom > Today)
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small pr-pay-delete" @onclick="() => DeletePayAsync(p)" disabled="@Busy">@L["Delete"]</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      @if (_breakdown is { } b)
+      {
+        <table class="pr-table" id="pr-breakdown">
+          <caption>@L["Pay from {0} in {1}", Day(b.EffectiveFrom), b.Currency]</caption>
+          <thead><tr><th>@L["Component"]</th><th>@L["Kind"]</th><th>@L["Amount"]</th></tr></thead>
+          <tbody>
+            @foreach (var l in b.Lines)
+            {
+              <tr data-code="@l.Code"><td>@Name(l.NameEn, l.NameAr)</td><td>@(l.Kind == "deduction" ? L["Deduction"] : L["Earning"])</td><td><bdi dir="ltr">@Money(l.Amount)</bdi></td></tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr id="pr-b-gross"><th colspan="2">@L["Gross"]</th><th><bdi dir="ltr">@Money(b.Gross)</bdi></th></tr>
+            <tr id="pr-b-taxable"><td colspan="2">@L["Taxable"]</td><td><bdi dir="ltr">@Money(b.Taxable)</bdi></td></tr>
+            <tr id="pr-b-insurable"><td colspan="2">@L["Insurable"]</td><td><bdi dir="ltr">@Money(b.Insurable)</bdi></td></tr>
+            <tr id="pr-b-deductions"><td colspan="2">@L["Deductions"]</td><td><bdi dir="ltr">@Money(b.Deductions)</bdi></td></tr>
+            <tr id="pr-b-net"><th colspan="2">@L["Net before insurance and tax"]</th><th><bdi dir="ltr">@Money(b.Net)</bdi></th></tr>
+          </tfoot>
+        </table>
+      }
+
+      @if (_form is { } f)
+      {
+        <form class="pr-form pr-status" id="pr-pay-form" @onsubmit="SavePayAsync" @onsubmit:preventDefault>
+          <label class="pr-field">@L["From"]<input id="pr-pay-from" type="date" class="mud-input-slot" dir="ltr" required disabled="@(f.Version is not null)" @bind="f.EffectiveFrom" /></label>
+          <label class="pr-field">@L["Structure"]
+            <select id="pr-pay-structure" class="mud-input-slot" @bind="f.StructureCode">
+              @foreach (var s in _structures.Where(s => s.IsActive || s.Code == f.StructureCode))
+              {
+                <option value="@s.Code">@s.Code - @Name(s.NameEn, s.NameAr)</option>
+              }
+            </select>
+          </label>
+          @foreach (var c in FixedOf(f.StructureCode))
+          {
+            var key = c.Code;
+            <label class="pr-field">@Name(c.NameEn, c.NameAr) (<bdi dir="ltr">@key</bdi>)
+              <input type="number" min="0" step="0.01" class="mud-input-slot pr-pay-amount" data-code="@key" dir="ltr" placeholder="@DefaultOf(f.StructureCode, key)" value="@f.Amounts.GetValueOrDefault(key)" @onchange="e => SetAmount(f, key, e.Value?.ToString())" />
+            </label>
+          }
+          <div class="pr-row-actions">
+            <button type="submit" id="pr-pay-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save pay"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+      else
+      {
+        <button type="button" id="pr-pay-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewPay" disabled="@(Busy || _structures.Count == 0)">@L["New pay from a date"]</button>
+      }
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 pr-card">
+    <form class="pr-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="pr-field pr-inline">@L["Search"]<input id="pr-search" type="search" class="mud-input-slot" dir="auto" @bind="_search" /></label>
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+    </form>
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenEmployeeAsync" EmptyText="@L["No employees found."]" />
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class PayForm
+  {
+    public DateOnly? EffectiveFrom { get; set; }
+    public int? Version { get; init; }
+    public string StructureCode { get; set; } = "";
+    public Dictionary<string, decimal?> Amounts { get; } = [];
+  }
+
+  private List<Company> _companies = [];
+  private List<PayrollEmployeeDto> _employees = [];
+  private List<ComponentDto> _components = [];
+  private List<StructureDto> _structures = [];
+  private List<EmployeePayDto> _pay = [];
+  private PayrollEmployeeDto? _selected;
+  private PayBreakdownDto? _breakdown;
+  private PayForm? _form;
+  private MudTailDataTable? _table;
+  private string _company = "";
+  private string _search = "";
+
+  private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+  private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "id", title = L["Number"].Value, width = "120px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "state", title = L["Status"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "on-leave" => L["On leave"].Value,
+    "left" => L["Left"].Value,
+    _ => L["Active"].Value
+  };
+
+  // The fixed components of a structure, which are the ones whose amount is typed for the employee.
+  private IEnumerable<ComponentDto> FixedOf(string structureCode) =>
+    _structures.FirstOrDefault(s => s.Code == structureCode) is { } s
+      ? s.Lines.Select(l => _components.FirstOrDefault(c => c.Code == l.ComponentCode)).Where(c => c is { Calculation: "fixed" }).Select(c => c!)
+      : [];
+
+  private string DefaultOf(string structureCode, string code) =>
+    _structures.FirstOrDefault(s => s.Code == structureCode)?.Lines.FirstOrDefault(l => l.ComponentCode == code)?.DefaultAmount is { } d
+      ? d.ToString("0.##", CultureInfo.InvariantCulture) : "";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadCompanyAsync();
+  }
+
+  private async Task LoadCompanyAsync()
+  {
+    _selected = null;
+    _form = null;
+    _breakdown = null;
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _components = [.. await Api.ListComponentsAsync(_company)];
+      _structures = [.. await Api.ListStructuresAsync(_company)];
+      await ReadEmployeesAsync();
+    });
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadCompanyAsync();
+  }
+
+  private async Task SearchAsync() => await RunAsync(ReadEmployeesAsync);
+
+  private async Task ReadEmployeesAsync()
+  {
+    _employees = [.. await Api.ListEmployeesAsync(_company, search: _search.Length == 0 ? null : _search)];
+    if (_table is not null)
+      await _table.SetDataAsync(_employees.Select(e => (object)new { id = e.Number, name = Name(e.NameEn, e.NameAr), state = StatusText(e.Status) }).ToList());
+  }
+
+  private async Task OpenEmployeeAsync(string number)
+  {
+    if (_employees.FirstOrDefault(e => e.Number == number) is not { } employee) return;
+    _selected = employee;
+    _form = null;
+    _breakdown = null;
+    await RunAsync(ReadPayAsync);
+  }
+
+  private async Task ReadPayAsync()
+  {
+    if (_selected is not { } e) return;
+    _pay = [.. await Api.ListPayAsync(_company, e.Number)];
+  }
+
+  private static void SetAmount(PayForm form, string code, string? text) =>
+    form.Amounts[code] = decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? amount : null;
+
+  private void NewPay()
+  {
+    var first = _structures.FirstOrDefault(s => s.IsActive);
+    _form = new PayForm { EffectiveFrom = Today, StructureCode = first?.Code ?? "" };
+  }
+
+  private void EditPay(EmployeePayDto p)
+  {
+    _form = new PayForm { EffectiveFrom = p.EffectiveFrom, Version = p.Version, StructureCode = p.StructureCode };
+    foreach (var a in p.Amounts) _form.Amounts[a.ComponentCode] = a.Amount;
+  }
+
+  private async Task SavePayAsync()
+  {
+    if (_form is not { EffectiveFrom: { } from } f || _selected is not { } e) return;
+    var fixedCodes = FixedOf(f.StructureCode).Select(c => c.Code).ToHashSet();
+    var amounts = f.Amounts.Where(a => a.Value is not null && fixedCodes.Contains(a.Key)).Select(a => new PayAmountDto { ComponentCode = a.Key, Amount = a.Value!.Value }).ToList();
+    await RunAsync(async () =>
+    {
+      await Api.SavePayAsync(_company, e.Number, from, new PayEdit { Version = f.Version, Input = new PayInput { StructureCode = f.StructureCode, Amounts = amounts } });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+      await ReadPayAsync();
+      _breakdown = await Api.GetPayBreakdownAsync(_company, e.Number, from);
+    });
+  }
+
+  private async Task ShowBreakdownAsync(DateOnly on) => await RunAsync(async () =>
+  {
+    if (_selected is { } e) _breakdown = await Api.GetPayBreakdownAsync(_company, e.Number, on);
+  });
+
+  private async Task DeletePayAsync(EmployeePayDto p) => await RunAsync(async () =>
+  {
+    if (_selected is not { } e) return;
+    await Api.DeletePayAsync(_company, e.Number, p.EffectiveFrom);
+    await MudTail.ToastAsync(L["Saved."], "success");
+    _breakdown = null;
+    await ReadPayAsync();
+  });
+}

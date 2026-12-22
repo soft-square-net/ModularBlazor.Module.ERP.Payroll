@@ -1,0 +1,100 @@
+using System.Net;
+using System.Text;
+using Microsoft.Extensions.Localization;
+using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.Share.All.Localization;
+
+namespace ModularBlazor.Module.ERP.Payroll.Admin.Tests;
+
+/// <summary>What every component test registers: the module's texts through the platform's own localizer, a fake API.</summary>
+public abstract class PayrollTestContext : BunitContext
+{
+    protected FakeApi Api { get; } = new();
+
+    protected PayrollTestContext()
+    {
+        // The host's localizer: each assembly's embedded i18n/{culture}.json, keys are the English texts.
+        Services.AddSingleton<IStringLocalizerFactory>(new EmbeddedJsonStringLocalizerFactory());
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(Api) { BaseAddress = new Uri("http://localhost/") });
+        Services.AddSingleton(factory);
+        Services.AddScoped<MudTailRuntime>();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        ComponentFactories.AddStub<PageHeader>();
+    }
+
+    /// <summary>Runs <paramref name="test"/> with the UI in <paramref name="culture"/>, as a user who chose that language.</summary>
+    protected static void InCulture(string culture, Action test)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new CultureInfo(culture);
+            test();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
+    }
+}
+
+/// <summary>The module's API, answered from memory; every call is recorded.</summary>
+public sealed class FakeApi : HttpMessageHandler
+{
+    public List<(string Method, string Path)> Calls { get; } = [];
+
+    /// <summary>The last request body sent (the secrets are checked here, never on screen).</summary>
+    public string? LastBody { get; private set; }
+
+    /// <summary>The body sent to a path (the page may call again afterwards, which clears <see cref="LastBody"/>).</summary>
+    public Dictionary<string, string> BodyOf { get; } = [];
+
+    public Dictionary<string, string> Answers { get; } = new()
+    {
+        ["/api/erp-masterdata/companies"] = """
+            [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل" } ]
+            """,
+        ["/api/erp-payroll/setup/HQ/components"] = """
+            [ { "companyCode": "HQ", "code": "BASIC", "nameEn": "Basic salary", "nameAr": "الأجر الأساسي", "kind": "earning", "calculation": "fixed", "percent": 0, "isTaxable": true, "isInsurable": true, "isActive": true, "version": 2 },
+              { "companyCode": "HQ", "code": "HOUSING", "nameEn": "Housing", "nameAr": "بدل سكن", "kind": "earning", "calculation": "percent", "baseComponent": "BASIC", "percent": 20, "isTaxable": true, "isInsurable": false, "isActive": true, "version": 0 },
+              { "companyCode": "HQ", "code": "TRANSPORT", "nameEn": "Transport", "nameAr": "انتقالات", "kind": "earning", "calculation": "formula", "percent": 0, "formula": "MIN(BASIC * 0.05, 300)", "isTaxable": true, "isInsurable": false, "isActive": true, "version": 1 },
+              { "companyCode": "HQ", "code": "LOAN", "nameEn": "Loan", "nameAr": "قرض", "kind": "deduction", "calculation": "fixed", "percent": 0, "isTaxable": false, "isInsurable": false, "isActive": false, "version": 3 } ]
+            """,
+        ["/api/erp-payroll/setup/HQ/components/BASIC"] = """{ "companyCode": "HQ", "code": "BASIC", "nameEn": "Basic pay", "nameAr": "الأجر الأساسي", "kind": "earning", "calculation": "fixed", "percent": 0, "isTaxable": true, "isInsurable": true, "isActive": true, "version": 3 }""",
+        ["/api/erp-payroll/setup/HQ/structures"] = """
+            [ { "companyCode": "HQ", "code": "STAFF", "nameEn": "Staff", "nameAr": "الموظفون", "lines": [ { "componentCode": "BASIC", "defaultAmount": 4000 }, { "componentCode": "HOUSING" }, { "componentCode": "LOAN" } ], "isActive": true, "version": 1 } ]
+            """,
+        ["/api/erp-payroll/setup/HQ/structures/STAFF"] = """{ "companyCode": "HQ", "code": "STAFF", "nameEn": "Staff", "nameAr": "الموظفون", "lines": [], "isActive": true, "version": 2 }""",
+        ["/api/erp-payroll/pay/HQ/employees"] = """
+            [ { "companyCode": "HQ", "number": "E-001", "nameEn": "Mona Adel", "nameAr": "منى عادل", "status": "active", "hireDate": "2020-01-01" },
+              { "companyCode": "HQ", "number": "E-002", "nameEn": "Omar Said", "nameAr": "عمر سعيد", "status": "on-leave", "hireDate": "2021-01-01" } ]
+            """,
+        ["/api/erp-payroll/pay/HQ/E-001"] = """
+            [ { "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2099-01-01", "structureCode": "STAFF", "amounts": [ { "componentCode": "BASIC", "amount": 9000 } ], "version": 0 },
+              { "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2020-01-01", "structureCode": "STAFF", "amounts": [ { "componentCode": "BASIC", "amount": 5000 }, { "componentCode": "LOAN", "amount": 400 } ], "version": 2 } ]
+            """,
+        ["/api/erp-payroll/pay/HQ/E-001/breakdown"] = """
+            { "companyCode": "HQ", "employeeNumber": "E-001", "currency": "EGP", "effectiveFrom": "2020-01-01", "structureCode": "STAFF",
+              "lines": [ { "code": "BASIC", "nameEn": "Basic salary", "nameAr": "الأجر الأساسي", "kind": "earning", "amount": 5000, "isTaxable": true, "isInsurable": true },
+                         { "code": "HOUSING", "nameEn": "Housing", "nameAr": "بدل سكن", "kind": "earning", "amount": 1000, "isTaxable": true, "isInsurable": false },
+                         { "code": "LOAN", "nameEn": "Loan", "nameAr": "قرض", "kind": "deduction", "amount": 400, "isTaxable": false, "isInsurable": false } ],
+              "gross": 6000, "taxable": 6000, "insurable": 5000, "deductions": 400, "net": 5600 }
+            """,
+        ["/api/erp-payroll/pay/HQ/E-001/2027-07-01"] = """{ "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2027-07-01", "structureCode": "STAFF", "amounts": [], "version": 0 }""",
+        ["/api/erp-payroll/pay/HQ/E-001/2020-01-01"] = """{ "companyCode": "HQ", "employeeNumber": "E-001", "effectiveFrom": "2020-01-01", "structureCode": "STAFF", "amounts": [], "version": 3 }""",
+        ["/api/erp-payroll/pay/HQ/E-001/2099-01-01"] = """{}"""
+    };
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
+        Calls.Add((request.Method.Method, path));
+        LastBody = request.Content is null ? null : request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
+        if (LastBody is not null) BodyOf[path] = LastBody;
+        return Task.FromResult(Answers.TryGetValue(path, out var json)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
+            : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+}

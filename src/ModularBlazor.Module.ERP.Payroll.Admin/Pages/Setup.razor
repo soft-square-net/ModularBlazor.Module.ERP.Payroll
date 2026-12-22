@@ -1,0 +1,325 @@
+@page "/erp-payroll/setup"
+@inherits PayrollPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Salary setup of a company: the components of pay (earnings and deductions) and the structures that list them. *@
+
+<PageHeader Title="@L["Salary setup"]" />
+
+<div class="mud-container pr-page">
+  <header class="pr-header">
+    <label class="pr-field">@L["Company"]
+      <select id="pr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 pr-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-components-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Salary components"]</h2>
+    @* Plain tables below: MudTail has no list component with row actions. *@
+    @if (_components.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-components">@L["No components yet."]</p>
+    }
+    else
+    {
+      <table class="pr-table" id="pr-components">
+        <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Kind"]</th><th>@L["Amount is"]</th><th>@L["Taxable"]</th><th>@L["Insurable"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var c in _components)
+          {
+            <tr data-code="@c.Code">
+              <td>@c.Code</td><td>@Name(c.NameEn, c.NameAr)</td>
+              <td>@(c.Kind == "deduction" ? L["Deduction"] : L["Earning"])</td>
+              <td>@HowText(c)</td>
+              <td>@(c.IsTaxable ? L["Yes"] : L["No"])</td><td>@(c.IsInsurable ? L["Yes"] : L["No"])</td>
+              <td>@(c.IsActive ? L["Active"] : L["Inactive"])</td>
+              <td class="pr-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-c-edit" @onclick="() => EditComponent(c)" disabled="@Busy">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_component is { } f)
+    {
+      <form class="pr-form pr-status" id="pr-c-form" @onsubmit="SaveComponentAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="pr-field">@L["Code"]<input id="pr-c-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="f.Code" /></label>
+        }
+        <label class="pr-field">@L["Name in English"]<input id="pr-c-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameEn" /></label>
+        <label class="pr-field">@L["Name in Arabic"]<input id="pr-c-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameAr" /></label>
+        <label class="pr-field">@L["Kind"]
+          <select id="pr-c-kind" class="mud-input-slot" @bind="f.Kind">
+            <option value="earning">@L["Earning"]</option>
+            <option value="deduction">@L["Deduction"]</option>
+          </select>
+        </label>
+        <label class="pr-field">@L["Amount is"]
+          <select id="pr-c-calc" class="mud-input-slot" @bind="f.Calculation">
+            <option value="fixed">@L["Fixed"]</option>
+            <option value="percent">@L["A percent of another component"]</option>
+            <option value="formula">@L["A formula"]</option>
+          </select>
+        </label>
+        @if (f.Calculation == "percent")
+        {
+          <label class="pr-field">@L["Percent of"]
+            <select id="pr-c-base" class="mud-input-slot" @bind="f.BaseComponent">
+              <option value="">@L["Choose"]</option>
+              @foreach (var c in _components.Where(c => c.Code != f.Code))
+              {
+                <option value="@c.Code">@c.Code - @Name(c.NameEn, c.NameAr)</option>
+              }
+            </select>
+          </label>
+          <label class="pr-field">@L["Percent"]<input id="pr-c-percent" type="number" min="0" max="1000" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.Percent" /></label>
+        }
+        @if (f.Calculation == "formula")
+        {
+          <label class="pr-field" style="grid-column: 1 / -1">@L["Formula, for example BASIC * 0.1 + 200 or MIN(BASIC * 0.05, 300)"]
+            <input id="pr-c-formula" class="mud-input-slot" dir="ltr" maxlength="500" @bind="f.Formula" />
+          </label>
+        }
+        @if (f.Kind == "earning")
+        {
+          <label class="pr-field pr-check"><input id="pr-c-taxable" type="checkbox" @bind="f.IsTaxable" />@L["Taxable"]</label>
+          <label class="pr-field pr-check"><input id="pr-c-insurable" type="checkbox" @bind="f.IsInsurable" />@L["Insurable"]</label>
+        }
+        @if (f.Version is not null)
+        {
+          <label class="pr-field pr-check"><input id="pr-c-active" type="checkbox" @bind="f.IsActive" />@L["Active"]</label>
+        }
+        <div class="pr-row-actions">
+          <button type="submit" id="pr-c-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _component = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="pr-c-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewComponent" disabled="@(Busy || _company.Length == 0)">@L["New component"]</button>
+    }
+  </section>
+
+  <section class="mud-paper mud-elevation-2 pr-card" id="pr-structures-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Salary structures"]</h2>
+    @if (_structures.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 pr-muted" id="pr-no-structures">@L["No structures yet."]</p>
+    }
+    else
+    {
+      <table class="pr-table" id="pr-structures">
+        <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Components"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var s in _structures)
+          {
+            <tr data-code="@s.Code">
+              <td>@s.Code</td><td>@Name(s.NameEn, s.NameAr)</td><td>@string.Join(", ", s.Lines.Select(l => l.ComponentCode))</td><td>@(s.IsActive ? L["Active"] : L["Inactive"])</td>
+              <td class="pr-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small pr-s-edit" @onclick="() => EditStructure(s)" disabled="@Busy">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_structure is { } g)
+    {
+      <form class="pr-form pr-status" id="pr-s-form" @onsubmit="SaveStructureAsync" @onsubmit:preventDefault>
+        @if (g.Version is null)
+        {
+          <label class="pr-field">@L["Code"]<input id="pr-s-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="g.Code" /></label>
+        }
+        <label class="pr-field">@L["Name in English"]<input id="pr-s-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="g.NameEn" /></label>
+        <label class="pr-field">@L["Name in Arabic"]<input id="pr-s-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="g.NameAr" /></label>
+        @if (g.Version is not null)
+        {
+          <label class="pr-field pr-check"><input id="pr-s-active" type="checkbox" @bind="g.IsActive" />@L["Active"]</label>
+        }
+        <fieldset class="pr-lines" style="grid-column: 1 / -1">
+          <legend>@L["Components"]</legend>
+          @foreach (var line in g.Lines)
+          {
+            <div class="pr-actions pr-s-line">
+              <label class="pr-field">@L["Component"]
+                <select class="mud-input-slot pr-s-line-code" @bind="line.ComponentCode">
+                  <option value="">@L["Choose"]</option>
+                  @foreach (var c in _components.Where(c => c.IsActive || c.Code == line.ComponentCode))
+                  {
+                    <option value="@c.Code">@c.Code - @Name(c.NameEn, c.NameAr)</option>
+                  }
+                </select>
+              </label>
+              @if (_components.FirstOrDefault(c => c.Code == line.ComponentCode) is { Calculation: "fixed" })
+              {
+                <label class="pr-field">@L["Default amount"]<input type="number" min="0" step="0.01" class="mud-input-slot pr-s-line-default" dir="ltr" @bind="line.DefaultAmount" /></label>
+              }
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small pr-s-line-remove" @onclick="() => g.Lines.Remove(line)">@L["Remove"]</button>
+            </div>
+          }
+          <button type="button" id="pr-s-line-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => g.Lines.Add(new LineForm())">@L["Add a component"]</button>
+        </fieldset>
+        <div class="pr-row-actions">
+          <button type="submit" id="pr-s-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _structure = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="pr-s-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewStructure" disabled="@(Busy || _company.Length == 0)">@L["New structure"]</button>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class ComponentForm
+  {
+    public int? Version { get; init; }
+    public string Code { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public string Kind { get; set; } = "earning";
+    public string Calculation { get; set; } = "fixed";
+    public string BaseComponent { get; set; } = "";
+    public decimal Percent { get; set; }
+    public string? Formula { get; set; }
+    public bool IsTaxable { get; set; } = true;
+    public bool IsInsurable { get; set; }
+    public bool IsActive { get; set; } = true;
+  }
+
+  private sealed class LineForm
+  {
+    public string ComponentCode { get; set; } = "";
+    public decimal? DefaultAmount { get; set; }
+  }
+
+  private sealed class StructureForm
+  {
+    public int? Version { get; init; }
+    public string Code { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public List<LineForm> Lines { get; set; } = [];
+  }
+
+  private List<Company> _companies = [];
+  private List<ComponentDto> _components = [];
+  private List<StructureDto> _structures = [];
+  private ComponentForm? _component;
+  private StructureForm? _structure;
+  private string _company = "";
+
+  private string HowText(ComponentDto c) => c.Calculation switch
+  {
+    "percent" => L["{0}% of {1}", c.Percent.ToString("0.##", CultureInfo.InvariantCulture), c.BaseComponent ?? ""],
+    "formula" => c.Formula ?? "",
+    _ => L["Fixed"].Value
+  };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    _components = [.. await Api.ListComponentsAsync(_company)];
+    _structures = [.. await Api.ListStructuresAsync(_company)];
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _component = null;
+    _structure = null;
+    await LoadAsync();
+  }
+
+  private void NewComponent() => _component = new ComponentForm();
+
+  private void EditComponent(ComponentDto c) => _component = new ComponentForm
+  {
+    Version = c.Version, Code = c.Code, NameEn = c.NameEn, NameAr = c.NameAr, Kind = c.Kind, Calculation = c.Calculation, BaseComponent = c.BaseComponent ?? "",
+    Percent = c.Percent, Formula = c.Formula, IsTaxable = c.IsTaxable, IsInsurable = c.IsInsurable, IsActive = c.IsActive,
+  };
+
+  private async Task SaveComponentAsync()
+  {
+    if (_component is not { } f) return;
+    var earning = f.Kind == "earning";
+    var input = new ComponentInput
+    {
+      NameEn = f.NameEn, NameAr = f.NameAr, Kind = f.Kind, Calculation = f.Calculation,
+      BaseComponent = f.Calculation == "percent" ? f.BaseComponent : null, Percent = f.Calculation == "percent" ? f.Percent : 0,
+      Formula = f.Calculation == "formula" ? f.Formula : null, IsTaxable = earning && f.IsTaxable, IsInsurable = earning && f.IsInsurable,
+    };
+    await RunAsync(async () =>
+    {
+      if (f.Version is int version)
+        await Api.UpdateComponentAsync(_company, f.Code, new ComponentEdit { Version = version, Input = input, IsActive = f.IsActive });
+      else
+        await Api.CreateComponentAsync(_company, new NewComponent { Code = f.Code, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _component = null;
+      await ReadAsync();
+    });
+  }
+
+  private void NewStructure() => _structure = new StructureForm { Lines = [new LineForm()] };
+
+  private void EditStructure(StructureDto s) => _structure = new StructureForm
+  {
+    Version = s.Version, Code = s.Code, NameEn = s.NameEn, NameAr = s.NameAr, IsActive = s.IsActive,
+    Lines = [.. s.Lines.Select(l => new LineForm { ComponentCode = l.ComponentCode, DefaultAmount = l.DefaultAmount })],
+  };
+
+  private async Task SaveStructureAsync()
+  {
+    if (_structure is not { } f) return;
+    var fixedCodes = _components.Where(c => c.Calculation == "fixed").Select(c => c.Code).ToHashSet();
+    var input = new StructureInput
+    {
+      NameEn = f.NameEn, NameAr = f.NameAr,
+      Lines = [.. f.Lines.Where(l => l.ComponentCode.Length > 0).Select(l => new StructureLineDto { ComponentCode = l.ComponentCode, DefaultAmount = fixedCodes.Contains(l.ComponentCode) ? l.DefaultAmount : null })],
+    };
+    await RunAsync(async () =>
+    {
+      if (f.Version is int version)
+        await Api.UpdateStructureAsync(_company, f.Code, new StructureEdit { Version = version, Input = input, IsActive = f.IsActive });
+      else
+        await Api.CreateStructureAsync(_company, new NewStructure { Code = f.Code, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _structure = null;
+      await ReadAsync();
+    });
+  }
+}

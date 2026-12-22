@@ -1,0 +1,18 @@
+namespace ModularBlazor.Module.ERP.Payroll.UseCases;
+
+/// <summary>Separate from the <c>erp-hr.*</c> permissions: people who manage leave and attendance cannot see pay unless they are also given these.</summary>
+public static class PayrollPermissions
+{
+    public const string SetupRead = "erp-payroll.setup.read";
+    public const string SetupWrite = "erp-payroll.setup.write";
+    public const string PayRead = "erp-payroll.pay.read";
+    public const string PayWrite = "erp-payroll.pay.write";
+
+    public static IReadOnlyList<PermissionDefinition> All { get; } =
+    [
+        new(SetupRead, "View salary components and salary structures (no one's pay)"),
+        new(SetupWrite, "Create and change salary components and salary structures") { BlockedWhileActing = true },
+        new(PayRead, "View employees' pay: their structures, amounts and monthly breakdown"),
+        new(PayWrite, "Set and change employees' pay") { BlockedWhileActing = true }
+    ];
+}
