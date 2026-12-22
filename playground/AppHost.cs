@@ -82,7 +82,7 @@ var webApi = builder.AddProject<Projects.WebApi>("webapi", launchProfileName: nu
     .WithEnvironment("Access__DevGrants__1__Permissions__0", "erp-payroll.settings.read")
     .WithEnvironment("Access__DevGrants__1__Permissions__1", "erp-masterdata.read")
     // Where Payroll asks MasterData about a company.
-    .WithEnvironment("Modules__Settings__erp-payroll__EInvoicing__ApiBaseUrl", "http://localhost:5080")
+    .WithEnvironment("Modules__Settings__erp-payroll__Payroll__ApiBaseUrl", "http://localhost:5080")
     .WaitFor(identity)
     .WithHttpHealthCheck("/health");
 if (mode == "dev")
