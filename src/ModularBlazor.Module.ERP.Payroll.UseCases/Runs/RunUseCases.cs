@@ -30,11 +30,13 @@ public sealed record PayslipDto(
 public sealed record RunDto(
     string CompanyCode, int Year, int Month, string Status, string Currency, int DaysInMonth, decimal HoursPerDay, decimal OvertimeMultiplier, bool DeductAbsence, bool RequireAttendance,
     bool RequireSecondApprover, DateTimeOffset? CalculatedAt, string? CalculatedBy, DateTimeOffset? ApprovedAt, string? ApprovedBy, int PayslipCount, bool HasWarnings,
-    decimal Gross, decimal Deductions, decimal EmployeeInsurance, decimal EmployerInsurance, decimal IncomeTax, decimal NetPay, IReadOnlyList<PayslipSummaryDto> Payslips, int Version)
+    decimal Gross, decimal Deductions, decimal EmployeeInsurance, decimal EmployerInsurance, decimal IncomeTax, decimal NetPay, IReadOnlyList<PayslipSummaryDto> Payslips, int Version,
+    string LedgerStatus = "none", string? LedgerEntry = null, string? LedgerCode = null, string? LedgerReason = null)
 {
     public static RunDto Of(PayrollRun r, bool withPayslips) => new(r.CompanyCode, r.Year, r.Month, r.Status.ToString().ToLowerInvariant(), r.Currency, r.DaysInMonth, r.HoursPerDay,
         r.OvertimeMultiplier, r.DeductAbsence, r.RequireAttendance, r.RequireSecondApprover, r.CalculatedAt, r.CalculatedBy, r.ApprovedAt, r.ApprovedBy, r.Payslips.Count, r.HasWarnings,
-        r.Gross, r.Deductions, r.EmployeeInsurance, r.EmployerInsurance, r.IncomeTax, r.NetPay, withPayslips ? [.. r.Payslips.OrderBy(p => p.EmployeeNumber).Select(PayslipSummaryDto.Of)] : [], r.Version);
+        r.Gross, r.Deductions, r.EmployeeInsurance, r.EmployerInsurance, r.IncomeTax, r.NetPay, withPayslips ? [.. r.Payslips.OrderBy(p => p.EmployeeNumber).Select(PayslipSummaryDto.Of)] : [], r.Version,
+        r.LedgerStatus.ToString().ToLowerInvariant(), r.LedgerEntry, r.LedgerCode, r.LedgerReason);
 }
 
 internal static class RunKeys

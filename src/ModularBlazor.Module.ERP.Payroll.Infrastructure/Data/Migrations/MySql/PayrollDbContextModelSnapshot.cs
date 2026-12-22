@@ -418,6 +418,26 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.MySql
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<int>("LedgerAttempt")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LedgerCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("LedgerEntry")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("LedgerReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("LedgerStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<int>("Month")
                         .HasColumnType("int");
 

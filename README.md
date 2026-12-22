@@ -3,8 +3,8 @@
 Payroll for the ModularBlazor ERP: salary components and structures, and each employee's dated pay. It is apart from HR (`ModularBlazor.Module.ERP.HR`) on purpose:
 HR never holds pay, and people who manage leave and attendance cannot reach it. See `erp-architecture-plan.md` (phase 5, slices P1 to P5).
 
-**Status (P4):** copies of employees, contracts and attendance totals, salary components and structures, each employee's pay (P1), the insurance and tax tables (P2) and the
-monthly payroll run with its payslips (P3) are done. Printable payslips and the Excel payroll register (P4) are done too. Posting to Finance (P5) follows.
+**Status (P5):** copies of employees, contracts and attendance totals, salary components and structures, each employee's pay (P1), the insurance and tax tables (P2) and the
+monthly payroll run with its payslips (P3) are done. Printable payslips and the Excel payroll register (P4) are done too. Posting to Finance (P5) is done: phase 5 is complete, apart from the owner steps below.
 
 ## Layout
 
@@ -106,16 +106,39 @@ Known limits: HR does not announce a reopened attendance month, so payroll keeps
   Arabic gives Arabic headings and a right-to-left sheet. Only a calculated or approved run can be exported. The file is made by a small writer in the module (no spreadsheet library), like Finance's.
 - National ids and insurance numbers are **not** in the file: HR holds them and Payroll never does, so whoever prepares the returns joins them by employee number. The form layouts of the insurance authority and the tax authority are not reproduced.
 
+## Posting to Finance (P5)
+
+An **approved** run is sent to Finance with the button *Send to Finance* (permission `erp-payroll.run.post`, not allowed while impersonating). The request is saved with the run in one transaction and published as
+`erp-payroll.posting-requested.v1`: document type `payroll-run`, document id `HQ-2027-06`, version = the send number, the date = the last day of the month, the company's currency. It carries **totals by role only, never accounts and never a person's pay**:
+
+| Role | Side (set in the rule) | Amount |
+| --- | --- | --- |
+| `salary-expense` | debit | gross pay + the employer's insurance share |
+| `net-pay-due` | credit | net pay of all employees |
+| `income-tax-due` | credit | income tax withheld |
+| `social-insurance-due` | credit | employee + employer shares |
+| `deductions-due` | credit | the structures' deductions (loans and the like); left out when none |
+
+They balance by the payslips' own arithmetic, and the module checks it before sending. **Accounts are not set in Payroll.** The company's accountant sets **Finance posting rules** for the document type `payroll-run` and these five
+roles (the plan's note that Payroll settings hold accounts was dropped: Finance already owns accounts and sides, so a chart change never touches Payroll).
+
+Finance answers with `erp-finance.entry-posted.v1` (the run becomes **Posted** and shows the entry number) or `erp-finance.posting-rejected.v1` (the run stays Approved and shows the reason, for example `missing-rule` or `period-closed`;
+*Send to Finance again* sends a new attempt once the rule is added or the period reopened). An answer to an older send, or about another module's document, changes nothing. While waiting, *Check for Finance's answer* reloads the run.
+Paying the net is not here: it is a Finance payment against *net pay due*.
+
+Limits: no cost centre on the lines (HR does not tell Payroll an employee's department, so a split by department needs HR to publish it first); a posted run cannot be reversed from Payroll (an accountant reverses the entry in Finance, and a
+correction is a new run's adjustment, which does not exist yet).
+
 ## API
 
 `/api/erp-payroll/setup/{company}/components` and `/structures` (`GET`, `POST`, `PUT .../{code}` with the version); `/api/erp-payroll/pay/{company}/employees?search=`,
 `/pay/{company}/{employee}` (history, newest first), `/pay/{company}/{employee}/breakdown?on=`, `PUT` and `DELETE /pay/{company}/{employee}/{effectiveFrom}`.
 `/api/erp-payroll/rules/{company}/insurance` and `/tax` (`GET` newest first, `PUT .../{effectiveFrom}` with the version or none for a new row, `DELETE .../{effectiveFrom}` for a row that has not started).
 `/api/erp-payroll/runs/{company}` (`GET` the runs), `/{year}/{month}` (`GET` a run with its payslips, `POST` to open it, `DELETE` to discard it), `.../calculate` and `.../approve` (`POST` with the run's version),
-`.../payslips/{employee}` (`GET` the lines), `.../export` (`GET` the register workbook, `arabic=true` for Arabic); `/api/erp-payroll/setup/{company}/settings` (`GET`, `PUT` with the version or none for the first save).
+`.../post` (`POST` with the run's version), `.../payslips/{employee}` (`GET` the lines), `.../export` (`GET` the register workbook, `arabic=true` for Arabic); `/api/erp-payroll/setup/{company}/settings` (`GET`, `PUT` with the version or none for the first save).
 A stale version, a duplicate or a change that would break a structure is a 409; a number or formula that does not work is a 400 with the reason.
 
-**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`, `erp-payroll.run.read`, `erp-payroll.run.calculate`, `erp-payroll.run.approve`. The writes are blocked while acting as another user.
+**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`, `erp-payroll.run.read`, `erp-payroll.run.calculate`, `erp-payroll.run.approve`, `erp-payroll.run.post`. The writes are blocked while acting as another user.
 
 ## Screens
 

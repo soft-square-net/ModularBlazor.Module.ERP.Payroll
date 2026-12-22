@@ -442,6 +442,26 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Oracle
                         .HasPrecision(5, 2)
                         .HasColumnType("DECIMAL(5,2)");
 
+                    b.Property<int>("LedgerAttempt")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("LedgerCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<string>("LedgerEntry")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<string>("LedgerReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("LedgerStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
                     b.Property<int>("Month")
                         .HasColumnType("NUMBER(10)");
 

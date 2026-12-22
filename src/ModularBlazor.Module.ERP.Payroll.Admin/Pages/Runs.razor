@@ -68,6 +68,18 @@
       {
         <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-approved">@L["Approved {0} by {1}", approved.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), run.ApprovedBy ?? "-"]</p>
       }
+      @if (run.LedgerStatus == "pending")
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-ledger">@L["Sent to Finance; waiting for its answer."]</p>
+      }
+      @if (run.LedgerStatus == "posted")
+      {
+        <p class="mud-typography mud-typography-body2 pr-muted" id="pr-run-ledger">@L["Booked in Finance as entry {0}.", run.LedgerEntry ?? "-"]</p>
+      }
+      @if (run.LedgerStatus == "rejected")
+      {
+        <p class="mud-typography mud-typography-body2 pr-error" id="pr-run-ledger" role="alert">@L["Finance refused the run: {0}", run.LedgerReason ?? run.LedgerCode ?? "-"]</p>
+      }
 
       <div class="pr-row-actions">
         @if (run.Status is "draft" or "calculated")
@@ -77,6 +89,14 @@
         @if (run.Status == "calculated")
         {
           <button type="button" id="pr-run-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@(Busy || run.HasWarnings)">@L["Approve and lock"]</button>
+        }
+        @if (run.Status == "approved" && run.LedgerStatus is "none" or "rejected")
+        {
+          <button type="button" id="pr-run-post" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PostAsync" disabled="@Busy">@(run.LedgerStatus == "rejected" ? L["Send to Finance again"] : L["Send to Finance"])</button>
+        }
+        @if (run.LedgerStatus == "pending")
+        {
+          <button type="button" id="pr-run-refresh" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="RefreshAsync" disabled="@Busy">@L["Check for Finance's answer"]</button>
         }
         @if (run.Status is "draft" or "calculated")
         {
@@ -243,6 +263,21 @@
     if (_run is not { } run) return;
     await ShowAsync(await Api.ApproveRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
     await MudTail.ToastAsync(L["Saved."], "success");
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task PostAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await ShowAsync(await Api.PostRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    await MudTail.ToastAsync(L["Sent to Finance."], "success");
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task RefreshAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await ShowAsync(await Api.GetRunAsync(_company, run.Year, run.Month));
     _runs = [.. await Api.ListRunsAsync(_company)];
   });
 

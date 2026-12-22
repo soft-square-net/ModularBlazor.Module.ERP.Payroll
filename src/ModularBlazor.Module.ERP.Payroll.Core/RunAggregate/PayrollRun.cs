@@ -13,8 +13,24 @@ public enum RunStatus
     /// <summary>Checked and approved: locked.</summary>
     Approved,
 
-    /// <summary>Posted to Finance (a later slice): locked.</summary>
+    /// <summary>Finance wrote the entry: locked.</summary>
     Posted
+}
+
+/// <summary>Where the run's request to Finance stands. An approved run starts as None.</summary>
+public enum LedgerStatus
+{
+    /// <summary>Nothing sent.</summary>
+    None,
+
+    /// <summary>Sent to Finance; no answer yet.</summary>
+    Pending,
+
+    /// <summary>Finance wrote the entry (the run is then Posted).</summary>
+    Posted,
+
+    /// <summary>Finance refused (a closed period, a missing rule); the run can be sent again.</summary>
+    Rejected
 }
 
 /// <summary>
@@ -47,6 +63,18 @@ public sealed class PayrollRun : AggregateRoot<int>, ITenantOwned
     public string? ApprovedBy { get; private set; }
     public IReadOnlyList<Payslip> Payslips => _payslips;
     public int Version { get; private set; }
+
+    public LedgerStatus LedgerStatus { get; private set; }
+
+    /// <summary>How many times the run was sent to Finance; it is the version of the request, so an answer to an older send is ignored.</summary>
+    public int LedgerAttempt { get; private set; }
+
+    public string? LedgerEntry { get; private set; }
+
+    /// <summary>Finance's stable code for a refusal, such as <c>period-closed</c>.</summary>
+    public string? LedgerCode { get; private set; }
+
+    public string? LedgerReason { get; private set; }
 
     public bool HasWarnings => _payslips.Any(p => p.Warning is not null);
 
@@ -92,6 +120,37 @@ public sealed class PayrollRun : AggregateRoot<int>, ITenantOwned
         ApprovedBy = Rules.Text(user, 100, "user");
         Version++;
     }
+
+    /// <summary>The run is about to be sent to Finance: approved, and not already sent and waiting or booked. Returns the attempt number to send.</summary>
+    public int SendToLedger()
+    {
+        if (Status == RunStatus.Posted) throw new DomainException("The run is already posted to Finance.");
+        if (Status != RunStatus.Approved) throw new DomainException("Only an approved run is sent to Finance.");
+        if (LedgerStatus == LedgerStatus.Pending) throw new DomainException("The run was sent to Finance and is waiting for its answer.");
+        LedgerAttempt++;
+        (LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (LedgerStatus.Pending, null, null, null);
+        Version++;
+        return LedgerAttempt;
+    }
+
+    /// <summary>Finance's answer to send number <paramref name="attempt"/>. False: an answer to an older send, ignored.</summary>
+    public bool LedgerBooked(int attempt, string entryNumber)
+    {
+        if (attempt != LedgerAttempt || Status != RunStatus.Approved) return false;
+        (Status, LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (RunStatus.Posted, LedgerStatus.Posted, Limit(entryNumber, 50), null, null);
+        Version++;
+        return true;
+    }
+
+    public bool LedgerRefused(int attempt, string code, string reason)
+    {
+        if (attempt != LedgerAttempt || Status != RunStatus.Approved) return false;
+        (LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (LedgerStatus.Rejected, null, Limit(code, 50), Limit(reason, 500));
+        Version++;
+        return true;
+    }
+
+    private static string Limit(string text, int max) => text.Length <= max ? text : text[..max];
 
     /// <summary>A run is discarded only before approval.</summary>
     public void EnsureCanBeDeleted()

@@ -16,6 +16,7 @@ public static class RunEndpoints
         group.MapPost("/{company}/{year:int}/{month:int}", OpenAsync).RequirePermission(PayrollPermissions.RunCalculate).WithName("Payroll_OpenRun");
         group.MapPost("/{company}/{year:int}/{month:int}/calculate", CalculateAsync).RequirePermission(PayrollPermissions.RunCalculate).WithName("Payroll_CalculateRun");
         group.MapPost("/{company}/{year:int}/{month:int}/approve", ApproveAsync).RequirePermission(PayrollPermissions.RunApprove).WithName("Payroll_ApproveRun");
+        group.MapPost("/{company}/{year:int}/{month:int}/post", PostAsync).RequirePermission(PayrollPermissions.RunPost).WithName("Payroll_PostRun");
         group.MapDelete("/{company}/{year:int}/{month:int}", DeleteAsync).RequirePermission(PayrollPermissions.RunCalculate).WithName("Payroll_DeleteRun");
     }
 
@@ -39,6 +40,9 @@ public static class RunEndpoints
 
     private static async Task<Results<Ok<RunDto>, ProblemHttpResult>> ApproveAsync(string company, int year, int month, VersionBody b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new ApproveRunCommand(company, year, month, b.Version), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<RunDto>, ProblemHttpResult>> PostAsync(string company, int year, int month, VersionBody b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new PostRunCommand(company, year, month, b.Version), ct)).ToOkResult();
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(string company, int year, int month, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DeleteRunCommand(company, year, month), ct)).ToNoContentResult();

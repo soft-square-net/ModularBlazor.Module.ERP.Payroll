@@ -129,5 +129,12 @@
   "Employer's insurance share (not deducted): {0}": "حصة صاحب العمل في التأمين (غير مخصومة): {0}",
   "Prepared by": "أعدّها",
   "Received by": "استلمها",
-  "Print the payslip": "طباعة القسيمة"
+  "Print the payslip": "طباعة القسيمة",
+  "Sent to Finance; waiting for its answer.": "أُرسلت إلى المالية وبانتظار ردّها.",
+  "Booked in Finance as entry {0}.": "قُيّدت في المالية بالقيد {0}.",
+  "Finance refused the run: {0}": "رفضت المالية المسيرة: {0}",
+  "Send to Finance": "إرسال إلى المالية",
+  "Send to Finance again": "إعادة الإرسال إلى المالية",
+  "Check for Finance's answer": "تحقق من ردّ المالية",
+  "Sent to Finance.": "أُرسلت إلى المالية."
 }

@@ -198,6 +198,10 @@ public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRu
         run.Property(r => r.OvertimeMultiplier).HasPrecision(5, 2);
         run.Property(r => r.CalculatedBy).HasMaxLength(100);
         run.Property(r => r.ApprovedBy).HasMaxLength(100);
+        run.Property(r => r.LedgerStatus).HasConversion<string>().HasMaxLength(20);
+        run.Property(r => r.LedgerEntry).HasMaxLength(50);
+        run.Property(r => r.LedgerCode).HasMaxLength(50);
+        run.Property(r => r.LedgerReason).HasMaxLength(500);
         run.Property(r => r.Version).IsConcurrencyToken();
         run.Ignore(r => r.HasWarnings).Ignore(r => r.Gross).Ignore(r => r.Deductions).Ignore(r => r.EmployeeInsurance).Ignore(r => r.EmployerInsurance)
             .Ignore(r => r.IncomeTax).Ignore(r => r.NetPay).Ignore(r => r.Settings);

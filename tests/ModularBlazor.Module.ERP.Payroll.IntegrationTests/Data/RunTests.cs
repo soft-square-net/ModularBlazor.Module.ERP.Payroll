@@ -45,8 +45,23 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         public Task<bool> UserHasPermissionAsync(string userId, string permission, IReadOnlyCollection<string> resourceScopes, CancellationToken ct = default) => Task.FromResult(true);
     }
 
+    private sealed class Events : IIntegrationEvents
+    {
+        public List<(string Type, object Data)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data));
+            return null!;
+        }
+    }
+
     private sealed class Fixture(PayrollDbContext context, string? user = "ann")
     {
+        public Events Sent { get; } = new();
+        public Task<Result<RunDto>> PostAsync(int year, int month, int version) =>
+            SaveAsync(new PostRunHandler(Repo<PayrollRun>(), Sent).Handle(new PostRunCommand("hq", year, month, version), Ct));
+
         private readonly TimeProvider _clock = new Clock();
         private CompanyDirectory Companies => new(new EfRepository<CompanyCopy>(context), new NoCompanies());
         private EfRepository<T> Repo<T>() where T : class, IAggregateRoot => new(context);
@@ -160,6 +175,92 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         run.Payslips[1].Warning.ShouldBe("No pay is set on 2027-06-30.");
         (run.HasWarnings, run.PayslipCount, run.CalculatedBy, run.Version).ShouldBe((true, 2, "ann", 1));
         (await Should.ThrowAsync<DomainException>(async () => await new Fixture(context, "bob").ApproveAsync(2027, 6, 1))).Message.ShouldContain("warnings");
+    }
+
+    private static async Task AnswerAsync(PayrollDbContext context, string type, object answer)
+    {
+        var envelope = new IntegrationEnvelope(Guid.NewGuid(), type, "t", "payroll-run", DateTimeOffset.UnixEpoch, "test", "erp-finance", JsonSerializer.SerializeToElement(answer, IntegrationEnvelope.JsonOptions));
+        var runs = new EfRepository<PayrollRun>(context);
+        if (type == PayrollEvents.EntryPosted) await new EntryPostedHandler(runs).HandleAsync(envelope, Ct);
+        else await new PostingRejectedHandler(runs).HandleAsync(envelope, Ct);
+        await context.SaveChangesAsync(Ct);
+    }
+
+    private static DocumentRef Doc(int attempt, string id = "HQ-2027-06", string source = "erp-payroll") => new(source, "payroll-run", id, attempt);
+
+    [Fact]
+    public async Task PostingSendsOnlyTotalsByRoleAndAnApprovedRunOnly()
+    {
+        var (context, version) = await ReadyAsync("p1");
+        await using var _ = context;
+        var ann = new Fixture(context, "ann");
+        var bob = new Fixture(context, "bob");
+        (await ann.PostAsync(2027, 6, version)).Status.ShouldBe(ResultStatus.Conflict); // not approved yet
+        var approved = (await bob.ApproveAsync(2027, 6, version)).Value;
+
+        (await ann.PostAsync(2027, 6, 99)).Status.ShouldBe(ResultStatus.Conflict); // stale
+        var posted = await ann.PostAsync(2027, 6, approved.Version);
+
+        posted.IsSuccess.ShouldBeTrue();
+        (posted.Value.Status, posted.Value.LedgerStatus).ShouldBe(("approved", "pending"));
+        var (type, data) = ann.Sent.Published.ShouldHaveSingleItem();
+        type.ShouldBe("erp-payroll.posting-requested.v1");
+        var request = data.ShouldBeOfType<PostingRequested>();
+        (request.Document.SourceModule, request.Document.DocumentType, request.Document.DocumentId, request.Document.Version).ShouldBe(("erp-payroll", "payroll-run", "HQ-2027-06", 1));
+        (request.CompanyCode, request.Date, request.Currency).ShouldBe(("HQ", new DateOnly(2027, 6, 30), "EGP"));
+        var lines = request.Lines.ToDictionary(l => l.Role, l => l.Amount);
+        lines.Keys.OrderBy(k => k).ShouldBe(["deductions-due", "income-tax-due", "net-pay-due", "salary-expense", "social-insurance-due"]);
+        lines["salary-expense"].ShouldBe(lines.Where(l => l.Key != "salary-expense").Sum(l => l.Value)); // debit = credits
+        lines["net-pay-due"].ShouldBe(approved.NetPay);
+        lines["income-tax-due"].ShouldBe(approved.IncomeTax);
+        lines["social-insurance-due"].ShouldBe(approved.EmployeeInsurance + approved.EmployerInsurance);
+        lines["deductions-due"].ShouldBe(approved.Deductions);
+        request.Lines.ShouldAllBe(l => l.CostCentre == null);
+        (await ann.PostAsync(2027, 6, posted.Value.Version)).Status.ShouldBe(ResultStatus.Conflict); // waiting for the answer
+        (await new Fixture(context).CalculateAsync(2027, 6, posted.Value.Version)).Status.ShouldBe(ResultStatus.Conflict); // still locked
+    }
+
+    [Fact]
+    public async Task FinancesAnswerPostsTheRunAndAnOlderOrForeignAnswerChangesNothing()
+    {
+        var (context, version) = await ReadyAsync("p2");
+        await using var _ = context;
+        var ann = new Fixture(context, "ann");
+        var approved = (await new Fixture(context, "bob").ApproveAsync(2027, 6, version)).Value;
+        await ann.PostAsync(2027, 6, approved.Version);
+
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1, source: "erp-sales"), "HQ", "JV-1", new DateOnly(2027, 6, 30))); // another module's
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(7), "HQ", "JV-1", new DateOnly(2027, 6, 30)));                    // an answer to another send
+        (await ann.GetAsync(2027, 6)).Value.LedgerStatus.ShouldBe("pending");
+
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1), "HQ", "JV-2027-000123", new DateOnly(2027, 6, 30)));
+        var run = (await ann.GetAsync(2027, 6)).Value;
+        (run.Status, run.LedgerStatus, run.LedgerEntry).ShouldBe(("posted", "posted", "JV-2027-000123"));
+        (await ann.PostAsync(2027, 6, run.Version)).Status.ShouldBe(ResultStatus.Conflict); // already posted
+        (await ann.DeleteAsync(2027, 6)).Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task ARefusalLeavesTheRunApprovedWithTheReasonAndItCanBeSentAgain()
+    {
+        var (context, version) = await ReadyAsync("p3");
+        await using var _ = context;
+        var ann = new Fixture(context, "ann");
+        var approved = (await new Fixture(context, "bob").ApproveAsync(2027, 6, version)).Value;
+        await ann.PostAsync(2027, 6, approved.Version);
+
+        await AnswerAsync(context, PayrollEvents.PostingRejected, new PostingRejected(Doc(1), "HQ", "period-closed", "The period 2027-06 is closed."));
+        var refused = (await ann.GetAsync(2027, 6)).Value;
+        (refused.Status, refused.LedgerStatus, refused.LedgerCode, refused.LedgerReason).ShouldBe(("approved", "rejected", "period-closed", "The period 2027-06 is closed."));
+
+        var again = (await ann.PostAsync(2027, 6, refused.Version)).Value; // the accountant reopened the period
+        again.LedgerStatus.ShouldBe("pending");
+        ann.Sent.Published.Select(p => ((PostingRequested)p.Data).Document.Version).ShouldBe([1, 2]); // a new attempt is not a repeat of the refused one
+
+        await AnswerAsync(context, PayrollEvents.PostingRejected, new PostingRejected(Doc(1), "HQ", "period-closed", "late answer to the first send"));
+        (await ann.GetAsync(2027, 6)).Value.LedgerStatus.ShouldBe("pending"); // the old answer is ignored
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(2), "HQ", "JV-9", new DateOnly(2027, 6, 30)));
+        (await ann.GetAsync(2027, 6)).Value.Status.ShouldBe("posted");
     }
 
     private static Dictionary<string, string> Unzip(byte[] file)

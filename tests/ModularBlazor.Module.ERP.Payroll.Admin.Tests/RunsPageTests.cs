@@ -111,6 +111,47 @@ public sealed class RunsPageTests : PayrollTestContext
         page.Find("a.pr-download").GetAttribute("href")!.ShouldEndWith("base64,UEsDBA==");
     }
 
+    private static string Approved(string ledger, string extra = "") =>
+        """{ "companyCode": "HQ", "year": 2027, "month": 6, "status": "%S", "currency": "EGP", "daysInMonth": 30, "hoursPerDay": 8, "overtimeMultiplier": 1.35, "deductAbsence": true, "requireAttendance": true, "requireSecondApprover": true, "approvedAt": "2027-07-04T10:00:00+00:00", "approvedBy": "bob", "payslipCount": 1, "hasWarnings": false, "gross": 7200, "deductions": 300, "employeeInsurance": 660, "employerInsurance": 1125, "incomeTax": 168.5, "netPay": 6071.5, "version": 2, "payslips": [], "ledgerStatus": "%L" %E }"""
+            .Replace("%S", ledger == "posted" ? "posted" : "approved").Replace("%L", ledger).Replace("%E", extra);
+
+    [Fact]
+    public void AnApprovedRunCanBeSentToFinanceAndThenWaitsForTheAnswer()
+    {
+        Api.Answers["/api/erp-payroll/runs/HQ/2027/6"] = Approved("none");
+        var page = Open();
+        page.FindAll("#pr-run-calculate, #pr-run-approve, #pr-run-delete").Count.ShouldBe(0);
+
+        page.Find("#pr-run-post").Click();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-payroll/runs/HQ/2027/6/post")));
+        Api.BodyOf["/api/erp-payroll/runs/HQ/2027/6/post"].ShouldContain("\"version\":2");
+        page.WaitForAssertion(() => page.Find("#pr-run-ledger").TextContent.ShouldContain("waiting for its answer"));
+        page.FindAll("#pr-run-post").Count.ShouldBe(0);
+        page.Find("#pr-run-refresh").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ARefusalShowsItsReasonAndCanBeSentAgain()
+    {
+        Api.Answers["/api/erp-payroll/runs/HQ/2027/6"] = Approved("rejected", ", \"ledgerCode\": \"period-closed\", \"ledgerReason\": \"The period 2027-06 is closed.\"");
+        var page = Open();
+
+        page.Find("#pr-run-ledger").TextContent.ShouldContain("The period 2027-06 is closed.");
+        page.Find("#pr-run-post").TextContent.ShouldBe("Send to Finance again");
+    }
+
+    [Fact]
+    public void APostedRunShowsItsEntryAndHasNoActions()
+    {
+        Api.Answers["/api/erp-payroll/runs/HQ/2027/6"] = Approved("posted", ", \"ledgerEntry\": \"JV-2027-000123\"");
+        var page = Open();
+
+        page.Find("#pr-run-status").TextContent.ShouldBe("Posted");
+        page.Find("#pr-run-ledger").TextContent.ShouldContain("JV-2027-000123");
+        page.FindAll("#pr-run-post, #pr-run-refresh, #pr-run-approve, #pr-run-delete").Count.ShouldBe(0);
+    }
+
     [Fact]
     public void ShowsTheStatusInArabic()
     {

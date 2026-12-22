@@ -129,5 +129,12 @@
   "Employer's insurance share (not deducted): {0}": "Employer's insurance share (not deducted): {0}",
   "Prepared by": "Prepared by",
   "Received by": "Received by",
-  "Print the payslip": "Print the payslip"
+  "Print the payslip": "Print the payslip",
+  "Sent to Finance; waiting for its answer.": "Sent to Finance; waiting for its answer.",
+  "Booked in Finance as entry {0}.": "Booked in Finance as entry {0}.",
+  "Finance refused the run: {0}": "Finance refused the run: {0}",
+  "Send to Finance": "Send to Finance",
+  "Send to Finance again": "Send to Finance again",
+  "Check for Finance's answer": "Check for Finance's answer",
+  "Sent to Finance.": "Sent to Finance."
 }
