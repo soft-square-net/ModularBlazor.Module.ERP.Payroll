@@ -137,6 +137,22 @@ public sealed class PayrollTests(PostgreSqlDatabase database) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task ARowThatIsNotSavedYetSaysSoInsteadOfBlamingSomeoneElse()
+    {
+        await SeedAsync("p-nv");
+        await using var context = database.For("p-nv");
+        var f = new Fixture(context);
+
+        var insurance = await f.SaveInsuranceAsync("2027-01-01", 0, 2300m, 14500m, 11m, 18.75m); // a new row is saved without a version
+        var tax = await f.SaveTaxAsync("2027-01-01", 0, 0m, (5000m, 10m), (null, 20m));
+
+        insurance.Status.ShouldBe(ResultStatus.Conflict);
+        insurance.Errors.Single().ShouldContain("no version");
+        tax.Status.ShouldBe(ResultStatus.Conflict);
+        tax.Errors.Single().ShouldContain("no version");
+    }
+
+    [Fact]
     public async Task ComponentsAreUniquePerCompanyAndChangedWithTheVersion()
     {
         await SeedAsync("p2");

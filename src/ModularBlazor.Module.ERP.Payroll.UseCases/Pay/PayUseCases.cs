@@ -111,7 +111,7 @@ public sealed class SavePayHandler(
         var row = await pay.FirstOrDefaultAsync(new PayOnDateSpec(company, number, command.EffectiveFrom), ct);
         if (row is null)
         {
-            if (command.Version is not null) return Result<EmployeePayDto>.Conflict(Stale.Message("The pay"));
+            if (command.Version is not null) return Result<EmployeePayDto>.Conflict(Stale.NotSaved("The pay"));
             row = await pay.AddAsync(candidate, ct);
         }
         else

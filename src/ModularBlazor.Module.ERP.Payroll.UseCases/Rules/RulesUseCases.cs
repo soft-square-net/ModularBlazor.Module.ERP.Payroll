@@ -50,7 +50,7 @@ public sealed class SaveInsuranceRuleHandler(IRepository<InsuranceRule> rules, C
         var row = await rules.FirstOrDefaultAsync(new InsuranceRuleOnDateSpec(company.Value.Code, command.EffectiveFrom), ct);
         if (row is null)
         {
-            if (command.Version is not null) return Result<InsuranceRuleDto>.Conflict(Stale.Message("The insurance rule"));
+            if (command.Version is not null) return Result<InsuranceRuleDto>.Conflict(Stale.NotSaved("The insurance rule"));
             row = await rules.AddAsync(candidate, ct);
         }
         else
@@ -108,7 +108,7 @@ public sealed class SaveTaxRuleHandler(IRepository<TaxRule> rules, CompanyDirect
         var row = await rules.FirstOrDefaultAsync(new TaxRuleOnDateSpec(company.Value.Code, command.EffectiveFrom), ct);
         if (row is null)
         {
-            if (command.Version is not null) return Result<TaxRuleDto>.Conflict(Stale.Message("The tax rule"));
+            if (command.Version is not null) return Result<TaxRuleDto>.Conflict(Stale.NotSaved("The tax rule"));
             row = await rules.AddAsync(candidate, ct);
         }
         else

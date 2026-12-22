@@ -44,7 +44,7 @@ public sealed class SavePayrollSettingsHandler(IRepository<PayrollSettings> sett
         var row = await settings.FirstOrDefaultAsync(new PayrollSettingsOfCompanySpec(company.Value.Code), ct);
         if (row is null)
         {
-            if (command.Version is not null) return Result<PayrollSettingsDto>.Conflict(Stale.Message("The settings"));
+            if (command.Version is not null) return Result<PayrollSettingsDto>.Conflict(Stale.NotSaved("The settings"));
             row = await settings.AddAsync(candidate, ct);
         }
         else

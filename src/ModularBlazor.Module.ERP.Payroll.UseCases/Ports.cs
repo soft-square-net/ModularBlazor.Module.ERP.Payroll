@@ -14,4 +14,6 @@ public sealed class MasterDataUnavailableException(string message, Exception? in
 internal static class Stale
 {
     public static string Message(string what) => $"{what} was changed by someone else; reload it and try again.";
+    /// <summary>A version was sent for a row that does not exist yet: a new row is saved without one.</summary>
+    public static string NotSaved(string what) => $"{what} is not saved yet, so it has no version; send it without a version to create it.";
 }
