@@ -66,6 +66,10 @@ public static class LedgerRequests
         [.. run.Payslips.GroupBy(p => p.DepartmentUnitId).Select(g => new DepartmentTotals(g.Key, g.First().DepartmentPath, g.Count(), g.Sum(p => p.Gross), g.Sum(p => p.EmployerInsurance),
             g.Sum(p => p.EmployeeInsurance), g.Sum(p => p.IncomeTax), g.Sum(p => p.Deductions), g.Sum(p => p.NetPay))).OrderBy(d => d.Path)]);
 
+    /// <summary>Publishes the booked run's totals: when Finance answers, and again for a replay (the same event, built from the same run).</summary>
+    public static void PublishPosted(IIntegrationEvents events, PayrollRun run) =>
+        events.Publish(PayrollEvents.RunPosted, Posted(run), $"payroll-run-posted:{IdOf(run)}");
+
     public static void Send(IIntegrationEvents events, PayrollRun run, IReadOnlyList<PostingLine> lines, int attempt) =>
         events.Publish(PayrollEvents.PostingRequested,
             new PostingRequested(new DocumentRef(SourceModule, DocumentType, IdOf(run), attempt), run.CompanyCode, DateOf(run), run.Currency, 1m, lines, $"Payroll {run.CompanyCode} {run.Year}-{run.Month:00}"),
@@ -106,7 +110,7 @@ public sealed class EntryPostedHandler(IRepository<PayrollRun> runs, IIntegratio
     {
         var answer = envelope.DataAs<EntryPosted>();
         if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct, true) is { } run && run.LedgerBooked(answer.Document.Version, answer.EntryNumber))
-            events.Publish(PayrollEvents.RunPosted, LedgerRequests.Posted(run), $"payroll-run-posted:{LedgerRequests.IdOf(run)}");
+            LedgerRequests.PublishPosted(events, run);
     }
 }
 

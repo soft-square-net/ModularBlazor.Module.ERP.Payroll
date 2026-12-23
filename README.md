@@ -128,6 +128,8 @@ Paying the net is not here: it is a Finance payment against *net pay due*.
 
 Once Finance books a run, Payroll publishes `erp-payroll.run-posted.v1` for reports: the company, year, month, currency, the entry number, the send number as version and **totals per department** (headcount, gross, employer insurance, employee insurance, income tax, deductions, net). The department is the one HR sent (`erp-hr.employee-changed.v1`) and is kept on each payslip when it is worked out, so a later move does not change a closed month; employees without a department are one group with no unit. Never a person's pay, but a department of one person shows that person's pay, so the readers of this event should be limited to the payroll-reading role.
 
+**Replay, for a module added later.** A module that subscribes after runs were booked (Reporting is the first) never heard of them, and the platform deletes sent events after seven days, so the past cannot be read back. `POST /api/erp-payroll/replay/{company}` (permission `erp-payroll.replay`, not allowed while impersonating) sends `run-posted.v1` again for **every run Finance booked**, built from the stored run by the same code as the booking, with the run's own send number as version and the payslips' department as they were when the run was worked out. A module that already holds that version ignores it, so a replay can be run twice; a run not booked (draft, calculated, approved, refused) has sent no such event and sends none. The answer counts the events sent. `posting-requested.v1` is **not** replayed: Finance reads it too and would answer a repeat with an `already-posted` refusal, which Payroll would read as an answer about the run.
+
 Limits: no cost centre on the lines (the department is on the payslip and in `run-posted`, but the ledger request still has no cost centre); a posted run cannot be reversed from Payroll (an accountant reverses the entry in Finance, and a
 correction is a new run's adjustment, which does not exist yet).
 
@@ -140,7 +142,7 @@ correction is a new run's adjustment, which does not exist yet).
 `.../post` (`POST` with the run's version), `.../payslips/{employee}` (`GET` the lines), `.../export` (`GET` the register workbook, `arabic=true` for Arabic); `/api/erp-payroll/setup/{company}/settings` (`GET`, `PUT` with the version or none for the first save).
 A stale version, a duplicate or a change that would break a structure is a 409; a number or formula that does not work is a 400 with the reason.
 
-**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`, `erp-payroll.run.read`, `erp-payroll.run.calculate`, `erp-payroll.run.approve`, `erp-payroll.run.post`. The writes are blocked while acting as another user.
+**Permissions** (apart from `erp-hr.*`): `erp-payroll.setup.read`, `erp-payroll.setup.write`, `erp-payroll.pay.read`, `erp-payroll.pay.write`, `erp-payroll.rules.read`, `erp-payroll.rules.write`, `erp-payroll.run.read`, `erp-payroll.run.calculate`, `erp-payroll.run.approve`, `erp-payroll.run.post`, `erp-payroll.replay`. The writes are blocked while acting as another user.
 
 ## Screens
 

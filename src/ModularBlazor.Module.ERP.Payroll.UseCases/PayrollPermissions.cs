@@ -13,6 +13,7 @@ public static class PayrollPermissions
     public const string RunPost = "erp-payroll.run.post";
     public const string RulesRead = "erp-payroll.rules.read";
     public const string RulesWrite = "erp-payroll.rules.write";
+    public const string Replay = "erp-payroll.replay";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -25,6 +26,7 @@ public static class PayrollPermissions
         new(RunApprove, "Approve a payroll run (locks it)") { BlockedWhileActing = true },
         new(RunPost, "Send an approved payroll run to Finance to be booked") { BlockedWhileActing = true },
         new(RulesRead, "View the social insurance and income tax tables"),
-        new(RulesWrite, "Change the social insurance and income tax tables") { BlockedWhileActing = true }
+        new(RulesWrite, "Change the social insurance and income tax tables") { BlockedWhileActing = true },
+        new(Replay, "Send the booked runs' totals again to the modules that listen to them (for a module added later)") { BlockedWhileActing = true }
     ];
 }

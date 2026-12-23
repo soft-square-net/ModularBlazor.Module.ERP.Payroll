@@ -170,6 +170,14 @@ public sealed class RunsOfCompanySpec : Specification<PayrollRun>
     public RunsOfCompanySpec(string company) => Query.Where(r => r.CompanyCode == company).OrderByDescending(r => r.Year).ThenByDescending(r => r.Month);
 }
 
+/// <summary>The runs Finance booked, oldest first, with their payslips, in pages (for a replay of <c>erp-payroll.run-posted.v1</c>).</summary>
+public sealed class PostedRunsOfCompanySpec : Specification<PayrollRun>
+{
+    public PostedRunsOfCompanySpec(string company, int skip, int take) =>
+        Query.Where(r => r.CompanyCode == company && r.Status == RunStatus.Posted).Include(r => r.Payslips)
+            .OrderBy(r => r.Year).ThenBy(r => r.Month).Skip(skip).Take(take).AsNoTracking();
+}
+
 public sealed class RunOfMonthSpec : SingleResultSpecification<PayrollRun>
 {
     public RunOfMonthSpec(string company, int year, int month, bool withPayslips = true)

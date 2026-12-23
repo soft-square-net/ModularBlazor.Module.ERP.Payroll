@@ -12,6 +12,7 @@ public sealed class PayrollRoutes : ICarterModule
         SetupEndpoints.Map(app.MapGroup("/setup").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
         RulesEndpoints.Map(app.MapGroup("/rules").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
         RunEndpoints.Map(app.MapGroup("/runs").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
+        ReplayEndpoints.Map(app.MapGroup("/replay").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
         PayEndpoints.Map(app.MapGroup("/pay").WithTags("Payroll").AddEndpointFilter<PayrollProblemsFilter>());
     }
 }

@@ -28,17 +28,17 @@ public sealed class EventsAreWrittenTests(PostgreSqlDatabase database) : IClassF
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Clock : TimeProvider
+    internal sealed class Clock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2027, 7, 10, 9, 0, 0, TimeSpan.Zero);
     }
 
-    private sealed class NoCompanies : ICompanyLookup
+    internal sealed class NoCompanies : ICompanyLookup
     {
         public Task<CompanyInfo?> FindAsync(string code, CancellationToken ct) => Task.FromResult<CompanyInfo?>(null);
     }
 
-    private sealed class Access(string? user) : IAccessScopes
+    internal sealed class Access(string? user) : IAccessScopes
     {
         public string? UserId => user;
         public Task<bool> HasPermissionAsync(string permission, CancellationToken ct = default) => Task.FromResult(true);
@@ -48,9 +48,9 @@ public sealed class EventsAreWrittenTests(PostgreSqlDatabase database) : IClassF
         public Task<bool> UserHasPermissionAsync(string userId, string permission, IReadOnlyCollection<string> resourceScopes, CancellationToken ct = default) => Task.FromResult(true);
     }
 
-    private static EfRepository<T> Repo<T>(PayrollDbContext context) where T : class, IAggregateRoot => new(context);
+    internal static EfRepository<T> Repo<T>(PayrollDbContext context) where T : class, IAggregateRoot => new(context);
 
-    private static async Task<int> ApprovedRunVersionAsync(PayrollDbContext context)
+    internal static async Task<int> ApprovedRunVersionAsync(PayrollDbContext context)
     {
         context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
         context.Add(EmployeeCopy.Create("HQ", "E-001", "Mona Adel", "منى عادل", "active", new DateOnly(2020, 1, 1), null, 1));
