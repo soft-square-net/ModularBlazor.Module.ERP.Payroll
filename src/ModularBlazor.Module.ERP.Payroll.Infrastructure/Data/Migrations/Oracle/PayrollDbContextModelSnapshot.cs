@@ -212,6 +212,13 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Oracle
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)");
 
+                    b.Property<string>("DepartmentPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<Guid?>("DepartmentUnitId")
+                        .HasColumnType("RAW(16)");
+
                     b.Property<string>("HireDate")
                         .IsRequired()
                         .HasColumnType("NVARCHAR2(10)");
@@ -834,6 +841,13 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Oracle
                             b1.Property<decimal>("Deductions")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("DECIMAL(18,2)");
+
+                            b1.Property<string>("DepartmentPath")
+                                .HasMaxLength(500)
+                                .HasColumnType("NVARCHAR2(500)");
+
+                            b1.Property<Guid?>("DepartmentUnitId")
+                                .HasColumnType("RAW(16)");
 
                             b1.Property<decimal>("EmployeeInsurance")
                                 .HasPrecision(18, 2)

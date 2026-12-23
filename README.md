@@ -126,7 +126,9 @@ Finance answers with `erp-finance.entry-posted.v1` (the run becomes **Posted** a
 *Send to Finance again* sends a new attempt once the rule is added or the period reopened). An answer to an older send, or about another module's document, changes nothing. While waiting, *Check for Finance's answer* reloads the run.
 Paying the net is not here: it is a Finance payment against *net pay due*.
 
-Limits: no cost centre on the lines (HR does not tell Payroll an employee's department, so a split by department needs HR to publish it first); a posted run cannot be reversed from Payroll (an accountant reverses the entry in Finance, and a
+Once Finance books a run, Payroll publishes `erp-payroll.run-posted.v1` for reports: the company, year, month, currency, the entry number, the send number as version and **totals per department** (headcount, gross, employer insurance, employee insurance, income tax, deductions, net). The department is the one HR sent (`erp-hr.employee-changed.v1`) and is kept on each payslip when it is worked out, so a later move does not change a closed month; employees without a department are one group with no unit. Never a person's pay, but a department of one person shows that person's pay, so the readers of this event should be limited to the payroll-reading role.
+
+Limits: no cost centre on the lines (the department is on the payslip and in `run-posted`, but the ledger request still has no cost centre); a posted run cannot be reversed from Payroll (an accountant reverses the entry in Finance, and a
 correction is a new run's adjustment, which does not exist yet).
 
 ## API

@@ -96,7 +96,7 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
     {
         await using var context = database.For(tenant);
         context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
-        context.Add(EmployeeCopy.Create("HQ", "E-001", "Mona Adel", "منى عادل", "active", new DateOnly(2020, 1, 1), null, 1));
+        context.Add(EmployeeCopy.Create("HQ", "E-001", "Mona Adel", "منى عادل", "active", new DateOnly(2020, 1, 1), null, 1, PressUnit, "/hq/press"));
         context.Add(EmployeeCopy.Create("HQ", "E-002", "Omar Said", "عمر سعيد", "left", new DateOnly(2020, 1, 1), new DateOnly(2027, 5, 20), 1));
         context.Add(EmployeeCopy.Create("HQ", "E-003", "Sara Nabil", "سارة نبيل", "active", new DateOnly(2027, 7, 1), null, 1));
         context.Add(EmployeeCopy.Create("HQ", "E-004", "Ali Hany", "علي هاني", "active", new DateOnly(2026, 1, 1), null, 1));
@@ -177,11 +177,13 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         (await Should.ThrowAsync<DomainException>(async () => await new Fixture(context, "bob").ApproveAsync(2027, 6, 1))).Message.ShouldContain("warnings");
     }
 
-    private static async Task AnswerAsync(PayrollDbContext context, string type, object answer)
+    private static readonly Guid PressUnit = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    private static async Task AnswerAsync(PayrollDbContext context, string type, object answer, Events? sent = null)
     {
         var envelope = new IntegrationEnvelope(Guid.NewGuid(), type, "t", "payroll-run", DateTimeOffset.UnixEpoch, "test", "erp-finance", JsonSerializer.SerializeToElement(answer, IntegrationEnvelope.JsonOptions));
         var runs = new EfRepository<PayrollRun>(context);
-        if (type == PayrollEvents.EntryPosted) await new EntryPostedHandler(runs).HandleAsync(envelope, Ct);
+        if (type == PayrollEvents.EntryPosted) await new EntryPostedHandler(runs, sent ?? new Events()).HandleAsync(envelope, Ct);
         else await new PostingRejectedHandler(runs).HandleAsync(envelope, Ct);
         await context.SaveChangesAsync(Ct);
     }
@@ -229,12 +231,22 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         var approved = (await new Fixture(context, "bob").ApproveAsync(2027, 6, version)).Value;
         await ann.PostAsync(2027, 6, approved.Version);
 
-        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1, source: "erp-sales"), "HQ", "JV-1", new DateOnly(2027, 6, 30))); // another module's
-        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(7), "HQ", "JV-1", new DateOnly(2027, 6, 30)));                    // an answer to another send
+        var told = new Events();
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1, source: "erp-sales"), "HQ", "JV-1", new DateOnly(2027, 6, 30)), told); // another module's
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(7), "HQ", "JV-1", new DateOnly(2027, 6, 30)), told);                    // an answer to another send
         (await ann.GetAsync(2027, 6)).Value.LedgerStatus.ShouldBe("pending");
+        told.Published.ShouldBeEmpty();
 
-        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1), "HQ", "JV-2027-000123", new DateOnly(2027, 6, 30)));
+        await AnswerAsync(context, PayrollEvents.EntryPosted, new EntryPosted(Doc(1), "HQ", "JV-2027-000123", new DateOnly(2027, 6, 30)), told);
         var run = (await ann.GetAsync(2027, 6)).Value;
+        var (postedType, postedData) = told.Published.ShouldHaveSingleItem();
+        postedType.ShouldBe("erp-payroll.run-posted.v1");
+        var posted2 = postedData.ShouldBeOfType<RunPosted>();
+        (posted2.CompanyCode, posted2.Year, posted2.Month, posted2.Currency, posted2.EntryNumber, posted2.Version).ShouldBe(("HQ", 2027, 6, "EGP", "JV-2027-000123", 1));
+        posted2.Departments.Select(d => (d.UnitId, d.Path, d.Headcount)).ShouldBe([(null, null, 1), (PressUnit, "/hq/press", 1)]); // E-004 has no department
+        posted2.Departments.Sum(d => d.NetPay).ShouldBe(run.NetPay);
+        posted2.Departments.Sum(d => d.Gross).ShouldBe(run.Gross);
+        posted2.Departments.Sum(d => d.EmployerInsurance).ShouldBe(run.EmployerInsurance);
         (run.Status, run.LedgerStatus, run.LedgerEntry).ShouldBe(("posted", "posted", "JV-2027-000123"));
         (await ann.PostAsync(2027, 6, run.Version)).Status.ShouldBe(ResultStatus.Conflict); // already posted
         (await ann.DeleteAsync(2027, 6)).Status.ShouldBe(ResultStatus.Conflict);

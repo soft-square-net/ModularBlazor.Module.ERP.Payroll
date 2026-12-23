@@ -39,7 +39,7 @@ public static class PayslipCalculator
         var warnings = new List<string>();
 
         Payslip Empty(string structure, DateOnly? payFrom, int? payVersion, string warning) =>
-            Payslip.Create(e.Number, e.NameEn, e.NameAr, structure, payFrom, payVersion, employed, 0, 0, 0, x.Attendance?.Revision, [], 0, 0, 0, 0, warning);
+            Payslip.Create(e.Number, e.NameEn, e.NameAr, structure, payFrom, payVersion, employed, 0, 0, 0, x.Attendance?.Revision, [], 0, 0, 0, 0, warning, e.DepartmentUnitId, e.DepartmentPath);
 
         var row = x.PayRows.Where(p => p.EffectiveFrom <= to).OrderByDescending(p => p.EffectiveFrom).FirstOrDefault();
         if (row is null) return Empty("", null, null, $"No pay is set on {to:yyyy-MM-dd}.");
@@ -100,10 +100,10 @@ public static class PayslipCalculator
         else warnings.Add($"No tax table is in force on {to:yyyy-MM-dd}.");
 
         var slip = Payslip.Create(e.Number, e.NameEn, e.NameAr, row.StructureCode, row.EffectiveFrom, row.Version, employed, payable, unpaid, overtimeHours, att?.Revision, lines,
-            insurance.Wage, insurance.Employee, insurance.Employer, tax, null);
+            insurance.Wage, insurance.Employee, insurance.Employer, tax, null, e.DepartmentUnitId, e.DepartmentPath);
         if (slip.NetPay < 0) warnings.Add("The deductions are more than the pay.");
         return warnings.Count == 0 ? slip : Payslip.Create(e.Number, e.NameEn, e.NameAr, row.StructureCode, row.EffectiveFrom, row.Version, employed, payable, unpaid, overtimeHours, att?.Revision, lines,
-            insurance.Wage, insurance.Employee, insurance.Employer, tax, string.Join(" ", warnings));
+            insurance.Wage, insurance.Employee, insurance.Employer, tax, string.Join(" ", warnings), e.DepartmentUnitId, e.DepartmentPath);
     }
 
     private static string SalaryName(ComponentKind kind) => kind == ComponentKind.Deduction ? "deduction" : "earning";

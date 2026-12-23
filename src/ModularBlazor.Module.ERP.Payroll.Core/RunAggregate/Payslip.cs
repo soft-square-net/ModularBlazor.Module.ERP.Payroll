@@ -19,6 +19,11 @@ public sealed class Payslip
     public string EmployeeNameAr { get; private set; } = "";
     public string StructureCode { get; private set; } = "";
 
+    /// <summary>The department the employee was in when the payslip was worked out (kept, so a later move does not change a closed month).</summary>
+    public Guid? DepartmentUnitId { get; private set; }
+
+    public string? DepartmentPath { get; private set; }
+
     /// <summary>The start date of the pay row used (empty when none is in force).</summary>
     public DateOnly? PayFrom { get; private set; }
 
@@ -51,7 +56,8 @@ public sealed class Payslip
 
     public static Payslip Create(
         string number, string nameEn, string nameAr, string structureCode, DateOnly? payFrom, int? payVersion, int daysEmployed, decimal payableDays, decimal unpaidDays, decimal overtimeHours,
-        int? attendanceRevision, IReadOnlyList<PayslipLine> lines, decimal insuranceWage, decimal employeeInsurance, decimal employerInsurance, decimal incomeTax, string? warning)
+        int? attendanceRevision, IReadOnlyList<PayslipLine> lines, decimal insuranceWage, decimal employeeInsurance, decimal employerInsurance, decimal incomeTax, string? warning,
+        Guid? departmentUnitId = null, string? departmentPath = null)
     {
         var earnings = lines.Where(l => l.Kind == "earning").ToList();
         var deductions = lines.Where(l => l.Kind == "deduction").Sum(l => l.Amount);
@@ -61,7 +67,7 @@ public sealed class Payslip
             PayableDays = payableDays, UnpaidDays = unpaidDays, OvertimeHours = overtimeHours, AttendanceRevision = attendanceRevision,
             Gross = earnings.Sum(l => l.Amount), Taxable = earnings.Where(l => l.IsTaxable).Sum(l => l.Amount), Insurable = earnings.Where(l => l.IsInsurable).Sum(l => l.Amount),
             Deductions = deductions, InsuranceWage = insuranceWage, EmployeeInsurance = employeeInsurance, EmployerInsurance = employerInsurance, IncomeTax = incomeTax,
-            Warning = warning
+            Warning = warning, DepartmentUnitId = departmentUnitId, DepartmentPath = departmentPath
         };
         slip.NetPay = slip.Gross - deductions - employeeInsurance - incomeTax;
         slip._lines.AddRange(lines);

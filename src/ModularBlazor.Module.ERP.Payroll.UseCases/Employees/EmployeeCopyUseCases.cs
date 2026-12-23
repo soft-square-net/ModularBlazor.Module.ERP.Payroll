@@ -4,7 +4,8 @@ using soft.square.net.WebApi.Contracts.Messaging;
 namespace ModularBlazor.Module.ERP.Payroll.UseCases.Employees;
 
 /// <summary>What this module reads of <c>erp-hr.employee-changed.v1</c>.</summary>
-public sealed record EmployeeChanged(string CompanyCode, string Number, string NameEn, string NameAr, string Status, DateOnly HireDate, DateOnly? LeftOn, int Version);
+public sealed record EmployeeChanged(string CompanyCode, string Number, string NameEn, string NameAr, string Status, DateOnly HireDate, DateOnly? LeftOn, int Version,
+    Guid? DepartmentUnitId = null, string? DepartmentPath = null);
 
 /// <summary>What this module reads of <c>erp-hr.contract-changed.v1</c>.</summary>
 public sealed record ContractChanged(
@@ -20,9 +21,9 @@ public sealed class EmployeeChangedHandler(IRepository<EmployeeCopy> copies) : I
         var company = e.CompanyCode.Trim().ToUpperInvariant();
         var number = e.Number.Trim().ToUpperInvariant();
         if (await copies.FirstOrDefaultAsync(new EmployeeCopyByNumberSpec(company, number), ct) is { } copy)
-            copy.Apply(e.NameEn, e.NameAr, e.Status, e.HireDate, e.LeftOn, e.Version);
+            copy.Apply(e.NameEn, e.NameAr, e.Status, e.HireDate, e.LeftOn, e.Version, e.DepartmentUnitId, e.DepartmentPath);
         else
-            await copies.AddAsync(EmployeeCopy.Create(company, number, e.NameEn, e.NameAr, e.Status, e.HireDate, e.LeftOn, e.Version), ct);
+            await copies.AddAsync(EmployeeCopy.Create(company, number, e.NameEn, e.NameAr, e.Status, e.HireDate, e.LeftOn, e.Version, e.DepartmentUnitId, e.DepartmentPath), ct);
     }
 }
 

@@ -35,6 +35,7 @@ public sealed class EmployeeCopyConfiguration : IEntityTypeConfiguration<Employe
         employee.Property(e => e.NameEn).HasMaxLength(Rules.NameMaxLength);
         employee.Property(e => e.NameAr).HasMaxLength(Rules.NameMaxLength);
         employee.Property(e => e.Status).HasMaxLength(20);
+        employee.Property(e => e.DepartmentPath).HasMaxLength(500);
         employee.HasIndex(e => new { e.TenantId, e.CompanyCode, e.Number }).IsUnique();
     }
 }
@@ -216,6 +217,7 @@ public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRu
             slip.Property(p => p.EmployeeNameAr).HasMaxLength(Rules.NameMaxLength);
             slip.Property(p => p.StructureCode).HasMaxLength(SalaryStructure.CodeMaxLength);
             slip.Property(p => p.Warning).HasMaxLength(1000);
+            slip.Property(p => p.DepartmentPath).HasMaxLength(500);
             foreach (var money in new[] { nameof(Payslip.Gross), nameof(Payslip.Taxable), nameof(Payslip.Insurable), nameof(Payslip.Deductions), nameof(Payslip.InsuranceWage),
                          nameof(Payslip.EmployeeInsurance), nameof(Payslip.EmployerInsurance), nameof(Payslip.IncomeTax), nameof(Payslip.NetPay) })
                 slip.Property(money).HasPrecision(18, 2);

@@ -212,6 +212,13 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Postgr
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("DepartmentPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("DepartmentUnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("HireDate")
                         .HasColumnType("date");
 
@@ -830,6 +837,13 @@ namespace ModularBlazor.Module.ERP.Payroll.Infrastructure.Data.Migrations.Postgr
                             b1.Property<decimal>("Deductions")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
+
+                            b1.Property<string>("DepartmentPath")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<Guid?>("DepartmentUnitId")
+                                .HasColumnType("uuid");
 
                             b1.Property<decimal>("EmployeeInsurance")
                                 .HasPrecision(18, 2)

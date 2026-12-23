@@ -23,18 +23,24 @@ public sealed class EmployeeCopy : AggregateRoot<int>, ITenantOwned
     /// <summary>The version of HR's employee this copy was made from.</summary>
     public int SourceVersion { get; private set; }
 
-    public static EmployeeCopy Create(string companyCode, string number, string nameEn, string nameAr, string status, DateOnly hireDate, DateOnly? leftOn, int version)
+    /// <summary>The employee's department (an Organization unit) as HR says it; null when none is set. Used to total a run per department, never to show pay.</summary>
+    public Guid? DepartmentUnitId { get; private set; }
+
+    public string? DepartmentPath { get; private set; }
+
+    public static EmployeeCopy Create(string companyCode, string number, string nameEn, string nameAr, string status, DateOnly hireDate, DateOnly? leftOn, int version, Guid? departmentUnitId = null, string? departmentPath = null)
     {
         var copy = new EmployeeCopy { CompanyCode = companyCode.Trim().ToUpperInvariant(), Number = number.Trim().ToUpperInvariant(), SourceVersion = -1 };
-        copy.Apply(nameEn, nameAr, status, hireDate, leftOn, version);
+        copy.Apply(nameEn, nameAr, status, hireDate, leftOn, version, departmentUnitId, departmentPath);
         return copy;
     }
 
     /// <returns>False when the version is not newer than the copy's.</returns>
-    public bool Apply(string nameEn, string nameAr, string status, DateOnly hireDate, DateOnly? leftOn, int version)
+    public bool Apply(string nameEn, string nameAr, string status, DateOnly hireDate, DateOnly? leftOn, int version, Guid? departmentUnitId = null, string? departmentPath = null)
     {
         if (version <= SourceVersion) return false;
         (NameEn, NameAr, Status, HireDate, LeftOn, SourceVersion) = (nameEn, nameAr, status, hireDate, leftOn, version);
+        (DepartmentUnitId, DepartmentPath) = (departmentUnitId, departmentPath);
         return true;
     }
 }

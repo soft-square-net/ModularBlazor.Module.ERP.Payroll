@@ -20,6 +20,9 @@ public static class PayrollEvents
     /// <summary>What payroll asks Finance to book: totals of an approved run, never a person's pay.</summary>
     public const string PostingRequested = "erp-payroll.posting-requested.v1";
 
+    /// <summary>A run Finance booked: totals per department for reports, never a person's pay.</summary>
+    public const string RunPosted = "erp-payroll.run-posted.v1";
+
     /// <summary>Finance's answers to this module's posting requests; the module's id is on the document of each.</summary>
     public const string EntryPosted = "erp-finance.entry-posted.v1";
     public const string PostingRejected = "erp-finance.posting-rejected.v1";

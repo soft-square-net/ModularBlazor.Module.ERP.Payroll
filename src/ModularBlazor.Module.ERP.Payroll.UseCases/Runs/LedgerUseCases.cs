@@ -5,6 +5,13 @@ namespace ModularBlazor.Module.ERP.Payroll.UseCases.Runs;
 
 // The messages as Finance reads and writes them (its own copy of them). A shape never changes.
 
+/// <summary>One department's totals in a posted run. <c>UnitId</c> is null for employees without a department.</summary>
+public sealed record DepartmentTotals(
+    Guid? UnitId, string? Path, int Headcount, decimal Gross, decimal EmployerInsurance, decimal EmployeeInsurance, decimal IncomeTax, decimal Deductions, decimal NetPay);
+
+/// <summary><c>erp-payroll.run-posted.v1</c>: a run booked in Finance, totalled per department. <c>Version</c> is the send number, so a later send replaces an earlier one.</summary>
+public sealed record RunPosted(string CompanyCode, int Year, int Month, string Currency, string EntryNumber, int Version, IReadOnlyList<DepartmentTotals> Departments);
+
 public sealed record DocumentRef(string SourceModule, string DocumentType, string DocumentId, int Version);
 
 /// <param name="Amount">In the request's currency; positive is the side of the company's posting rule, negative takes back.</param>
@@ -54,6 +61,11 @@ public static class LedgerRequests
         return debit == 0 ? [] : [new PostingLine("salary-expense", debit), .. credits];
     }
 
+    /// <summary>The booked run's totals per department (employees without one together), never a person's pay.</summary>
+    public static RunPosted Posted(PayrollRun run) => new(run.CompanyCode, run.Year, run.Month, run.Currency, run.LedgerEntry ?? "", run.LedgerAttempt,
+        [.. run.Payslips.GroupBy(p => p.DepartmentUnitId).Select(g => new DepartmentTotals(g.Key, g.First().DepartmentPath, g.Count(), g.Sum(p => p.Gross), g.Sum(p => p.EmployerInsurance),
+            g.Sum(p => p.EmployeeInsurance), g.Sum(p => p.IncomeTax), g.Sum(p => p.Deductions), g.Sum(p => p.NetPay))).OrderBy(d => d.Path)]);
+
     public static void Send(IIntegrationEvents events, PayrollRun run, IReadOnlyList<PostingLine> lines, int attempt) =>
         events.Publish(PayrollEvents.PostingRequested,
             new PostingRequested(new DocumentRef(SourceModule, DocumentType, IdOf(run), attempt), run.CompanyCode, DateOf(run), run.Currency, 1m, lines, $"Payroll {run.CompanyCode} {run.Year}-{run.Month:00}"),
@@ -88,12 +100,13 @@ public sealed class PostRunHandler(IRepository<PayrollRun> runs, IIntegrationEve
 }
 
 /// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a run of this module is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<PayrollRun> runs) : IIntegrationEventHandler
+public sealed class EntryPostedHandler(IRepository<PayrollRun> runs, IIntegrationEvents events) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<EntryPosted>();
-        if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct) is { } run) run.LedgerBooked(answer.Document.Version, answer.EntryNumber);
+        if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct, true) is { } run && run.LedgerBooked(answer.Document.Version, answer.EntryNumber))
+            events.Publish(PayrollEvents.RunPosted, LedgerRequests.Posted(run), $"payroll-run-posted:{LedgerRequests.IdOf(run)}");
     }
 }
 
@@ -110,12 +123,12 @@ public sealed class PostingRejectedHandler(IRepository<PayrollRun> runs) : IInte
 internal static class LedgerAnswers
 {
     /// <summary>The run an answer is about, or null for another module's document, a run that is gone, or a malformed answer.</summary>
-    public static async Task<PayrollRun?> FindAsync(IRepository<PayrollRun> runs, DocumentRef? reference, string? company, CancellationToken ct)
+    public static async Task<PayrollRun?> FindAsync(IRepository<PayrollRun> runs, DocumentRef? reference, string? company, CancellationToken ct, bool withPayslips = false)
     {
         if (reference is null || reference.SourceModule != LedgerRequests.SourceModule || reference.DocumentType != LedgerRequests.DocumentType || string.IsNullOrWhiteSpace(company)) return null;
         var parts = reference.DocumentId?.Split('-');
         if (parts is not [var code, var year, var month] || !int.TryParse(year, out var y) || !int.TryParse(month, out var m)) return null;
         if (!string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
-        return await runs.FirstOrDefaultAsync(new RunOfMonthSpec(code.ToUpperInvariant(), y, m, false), ct);
+        return await runs.FirstOrDefaultAsync(new RunOfMonthSpec(code.ToUpperInvariant(), y, m, withPayslips), ct);
     }
 }
